@@ -25,7 +25,7 @@
                 }
                 Text("外部JSON/CSV、別のコピー、旧復旧候補、設定はこの管理対象に含みません。")
                     .font(.caption)
-                Text("全履歴消去の実行・復旧はまだ利用できません。物理消去の保証もありません。")
+                Text("消去は別の確認画面から実行します。中断時の自動復旧・物理消去の保証はありません。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
