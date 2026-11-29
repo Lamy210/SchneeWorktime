@@ -105,14 +105,16 @@ struct JournalV2ConfirmedManagedErasureTests {
             let confirmation = try current.previewConfirmedManagedErasure(
                 matching: current.workActionContext, sample: sample(105)
             )
-            _ = try current.refresh(sample: sample(106))
+            _ = try current.refresh(sample: sample(111))
+            #expect(current.checkpoint?.observedAt == 111)
+            #expect(current.workActionContext != confirmation.context)
             #expect(throws: JournalV2ConfirmedManagedErasureError.staleConfirmation) {
                 try current.commitConfirmedManagedErasure(
-                    confirmation, consent: "全履歴削除", notificationsSettled: true, sample: sample(107)
+                    confirmation, consent: "全履歴削除", notificationsSettled: true, sample: sample(112)
                 )
             }
             #expect(try !ManagedHistoryStartupFence.hasPending(in: root))
-            let saved = try JournalV2Repository.inspectReadOnly(url: url, now: 108)
+            let saved = try JournalV2Repository.inspectReadOnly(url: url, now: 113)
             #expect(saved.catalog.days.count == 1)
             #expect(saved.checkpoint == current.checkpoint)
         }
