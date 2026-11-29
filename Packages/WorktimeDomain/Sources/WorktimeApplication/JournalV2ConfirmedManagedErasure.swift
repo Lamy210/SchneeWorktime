@@ -7,9 +7,11 @@ package enum JournalV2ConfirmedManagedErasureError: Error, Equatable {
 /// Separate from the count-only scope preview and the DB-only reset.
 package struct JournalV2ConfirmedManagedErasure {
     package let context: JournalV2WorkActionContext
+
     package var scope: ManagedHistoryScopePreview {
         plan.scope
     }
+
     let plan: JournalV2ManagedErasurePlan
 }
 
