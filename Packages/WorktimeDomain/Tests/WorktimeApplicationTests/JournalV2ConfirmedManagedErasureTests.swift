@@ -24,6 +24,21 @@ struct JournalV2ConfirmedManagedErasureTests {
         try body(url, current)
     }
 
+    private func expectRejectedGates(
+        _ current: inout JournalV2WorktimeController, confirmation: JournalV2ConfirmedManagedErasure
+    ) throws {
+        #expect(throws: JournalV2ConfirmedManagedErasureError.missingConsent) {
+            try current.commitConfirmedManagedErasure(
+                confirmation, consent: "削除", notificationsSettled: true, sample: sample(106)
+            )
+        }
+        #expect(throws: JournalV2ConfirmedManagedErasureError.notificationsNotSettled) {
+            try current.commitConfirmedManagedErasure(
+                confirmation, consent: "全履歴削除", notificationsSettled: false, sample: sample(106)
+            )
+        }
+    }
+
     @Test func `consent and notification gate precede a complete managed erasure`() throws {
         try fixture { (url: URL, initial: JournalV2WorktimeController) throws in
             var current = initial
@@ -41,16 +56,7 @@ struct JournalV2ConfirmedManagedErasureTests {
             )
             #expect(confirmation.scope.verifiedFiles == 1)
             #expect(confirmation.scope.hasActiveWorkday)
-            #expect(throws: JournalV2ConfirmedManagedErasureError.missingConsent) {
-                try current.commitConfirmedManagedErasure(
-                    confirmation, consent: "削除", notificationsSettled: true, sample: sample(106)
-                )
-            }
-            #expect(throws: JournalV2ConfirmedManagedErasureError.notificationsNotSettled) {
-                try current.commitConfirmedManagedErasure(
-                    confirmation, consent: "全履歴削除", notificationsSettled: false, sample: sample(106)
-                )
-            }
+            try expectRejectedGates(&current, confirmation: confirmation)
             #expect(try !ManagedHistoryStartupFence.hasPending(in: root))
             let unchanged = try JournalV2Repository.inspectReadOnly(url: url, now: 106)
             #expect(JournalV2Repository.sameCommittedState(original, unchanged))
