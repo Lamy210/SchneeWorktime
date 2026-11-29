@@ -68,7 +68,9 @@ struct ManagedHistoryErasureCompletionTests {
                 #expect(try !ManagedHistoryStartupFence.hasPending(in: root))
                 let registry = try ManagedHistoryRegistryFile.load(in: root)
                 #expect(registry.entries.isEmpty)
-                let inventory = try ManagedHistoryInventoryReader.inspect(applicationDirectory: root, registry: registry)
+                let inventory = try ManagedHistoryInventoryReader.inspect(
+                    applicationDirectory: root, registry: registry
+                )
                 #expect(inventory.isComplete)
                 #expect(inventory.items.isEmpty)
                 #expect(try Data(contentsOf: external) == data)
