@@ -139,6 +139,38 @@ struct ReminderSyncTests {
         #expect(delivery.scheduled.count == 1)
     }
 
+    @Test func `managed erasure waits for owned cancellation and preserves foreign requests`() async throws {
+        let delivery = FakeReminderDelivery()
+        let sync = ReminderSync(delivery: delivery)
+        let value = state()
+        _ = try await sync.reconcile(latest: { value }, now: { 0 })
+        let foreign = PendingReminder(id: "foreign", trigger: 100, revision: nil, payloadVersion: nil)
+        delivery.requests.append(foreign)
+        delivery.delayCancellation = true
+        var commits = 0
+        var reloads = 0
+        let blocked = await ManagedErasureMaintenance.execute(
+            cancelNotifications: { try await sync.reconcile(latest: { nil }, now: { 0 }) },
+            commit: { commits += 1 }, reload: { reloads += 1 }
+        )
+        #expect(blocked == .notificationNotSettled)
+        #expect(commits == 0)
+        #expect(reloads == 1)
+        #expect(delivery.requests.count == 2)
+        delivery.delayCancellation = false
+        let settled = await ManagedErasureMaintenance.execute(
+            cancelNotifications: { try await sync.reconcile(latest: { nil }, now: { 0 }) },
+            commit: {
+                #expect(delivery.requests == [foreign])
+                commits += 1
+            }, reload: { reloads += 1 }
+        )
+        #expect(settled == .committed)
+        #expect(commits == 1)
+        #expect(reloads == 2)
+        #expect(delivery.requests == [foreign])
+    }
+
     @Test func `known empty plan removes owned notifications`() async throws {
         let delivery = FakeReminderDelivery()
         let sync = ReminderSync(delivery: delivery)
