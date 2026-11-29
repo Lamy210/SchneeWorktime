@@ -13,7 +13,7 @@ package struct ManagedErasureRecoveryPlan: Equatable {
     fileprivate let intent: ManagedHistoryErasureIntent
 }
 
-fileprivate struct RecoveryMarkers: Equatable {
+private struct RecoveryMarkers: Equatable {
     let intent: Data?
     let progress: Data?
     let receipt: Data?
@@ -23,6 +23,7 @@ fileprivate struct RecoveryMarkers: Equatable {
         func read(_ name: String, maxBytes: Int) throws -> Data? {
             try ManagedErasureRecoveryInspection.readMarker(name, in: root, maxBytes: maxBytes)
         }
+
         return try Self(
             intent: read(ManagedHistoryErasureIntentFile.filename, maxBytes: ManagedHistoryErasureIntent.maxBytes),
             progress: read(

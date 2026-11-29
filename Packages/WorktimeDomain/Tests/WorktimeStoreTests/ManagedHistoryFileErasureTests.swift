@@ -120,6 +120,34 @@ struct ManagedHistoryFileErasureTests {
         }
     }
 
+    @Test func `semantically identical metadata with different bytes invalidates the confirmation`() throws {
+        try fixture { url, repository, intent in
+            try reset(repository, intent: intent)
+            let root = url.deletingLastPathComponent()
+            try ManagedHistoryFileErasure.initialize(databaseURL: url, intent: intent, now: 105)
+            let plan = try ManagedErasureRecovery.preview(databaseURL: url, now: 106)
+            let progress = try ManagedHistoryErasureProgressFile.load(in: root, intent: intent)
+            let marker = root.appendingPathComponent(ManagedHistoryErasureProgressFile.filename)
+            var modified = progress.bytes
+            modified.append(10)
+            try BackupFile.replaceMetadata(
+                modified, at: marker, matching: progress.bytes, maxBytes: ManagedHistoryErasureProgressFile.maxBytes
+            )
+            let current = try ManagedErasureRecovery.preview(databaseURL: url, now: 107)
+            #expect(current.snapshot == plan.snapshot)
+            #expect(current != plan)
+            #expect(throws: ManagedErasureRecoveryError.staleConfirmation) {
+                try ManagedErasureRecovery.resume(plan, consent: "全履歴削除を再開", notificationsSettled: true, now: 108)
+            }
+            #expect(try ManagedHistoryErasureProgressFile.load(in: root, intent: intent).bytes == modified)
+            let inventory = try ManagedHistoryInventoryReader.inspect(
+                applicationDirectory: root, registry: intent.registry
+            )
+            #expect(inventory.isComplete)
+            #expect(try ManagedHistoryStartupFence.hasPending(in: root))
+        }
+    }
+
     @Test func `published intent on source generation cannot authorize resume`() throws {
         try fixture { url, repository, intent in
             let root = url.deletingLastPathComponent()
