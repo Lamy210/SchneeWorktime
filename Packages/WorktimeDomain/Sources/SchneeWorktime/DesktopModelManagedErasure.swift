@@ -37,25 +37,25 @@
             _ confirmation: JournalV2ConfirmedManagedErasure, consent: String,
             coordinator: DesktopReminderCoordinator
         ) async {
-            var committed = false
-            do {
-                let result = try await coordinator.reconcile(latest: { nil }, now: { try Self.sample().wall })
-                if result == .settled {
+            let outcome = await ManagedErasureMaintenance.execute(
+                cancelNotifications: {
+                    try await coordinator.reconcile(latest: { nil }, now: { try Self.sample().wall })
+                }, commit: {
                     try commitManagedErasureAfterNotificationStop(confirmation, consent: consent)
-                    committed = true
-                } else {
-                    schemaTwoResetNotice = "通知の取消を確認できないため、全履歴消去を中止しました。"
+                }, reload: {
+                    maintenanceInProgress = false
+                    open(create: false)
                 }
-            } catch {
-                schemaTwoResetNotice = "消去結果は未確認です。再操作せず、既存DBと消去状態を確認してください。"
-            }
-            // Never keep a writable controller after an uncertain result.
-            maintenanceInProgress = false
-            open(create: false)
-            if committed {
+            )
+            switch outcome {
+            case .committed:
                 schemaTwoResetNotice = schemaTwoInspection != nil
                     ? "登録済み管理ファイルとDBの論理消去が完了しました。外部ファイルは残ります。"
                     : "消去処理は終了しましたが再読込を確認できません。新規作成せず既存DBを確認してください。"
+            case .notificationNotSettled, .notificationFailed:
+                schemaTwoResetNotice = "通知の取消を確認できないため、全履歴消去を中止しました。"
+            case .commitUncertain:
+                schemaTwoResetNotice = "消去結果は未確認です。再操作せず、既存DBと消去状態を確認してください。"
             }
         }
 
