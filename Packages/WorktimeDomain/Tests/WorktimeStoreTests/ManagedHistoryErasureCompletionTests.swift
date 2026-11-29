@@ -29,6 +29,22 @@ struct ManagedHistoryErasureCompletionTests {
         try body(url, intent)
     }
 
+    @Test func `read only recovery inspection preserves durable markers and files`() throws {
+        try fixture { (url: URL, intent: ManagedHistoryErasureIntent) throws in
+            let root = url.deletingLastPathComponent()
+            let initial = try ManagedHistoryErasureProgressFile.load(in: root, intent: intent).bytes
+            let before = try ManagedErasureRecoveryInspection.inspect(databaseURL: url, now: 105)
+            #expect(before == .progress(completed: 0, total: 1, armed: false))
+            #expect(try ManagedHistoryErasureProgressFile.load(in: root, intent: intent).bytes == initial)
+            #expect(try ManagedHistoryRegistryFile.load(in: root) == intent.registry)
+            _ = try ManagedHistoryFileErasure.advance(databaseURL: url, intent: intent, now: 106)
+            let after = try ManagedErasureRecoveryInspection.inspect(databaseURL: url, now: 107)
+            #expect(after == .progress(completed: 1, total: 1, armed: false))
+            #expect(try ManagedHistoryStartupFence.hasPending(in: root))
+            #expect(try ManagedHistoryRegistryFile.load(in: root) == intent.registry)
+        }
+    }
+
     @Test func `completion refuses unprocessed files and retains all markers`() throws {
         try fixture { (url: URL, intent: ManagedHistoryErasureIntent) throws in
             let root = url.deletingLastPathComponent()
