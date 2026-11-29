@@ -64,6 +64,41 @@ struct RawDatabasePreservationTests {
         }
     }
 
+    @Test func `database alone is preserved when optional sidecars are absent`() throws {
+        try fixture { source, destination in
+            let database = source.appendingPathComponent("worktime.sqlite")
+            let bytes = Data("corrupt".utf8)
+            try BackupFile.publish(bytes, to: database)
+            let result = try RawDatabasePreservation.write(from: database, in: destination)
+            #expect(result.files == ["worktime.sqlite"])
+            #expect(try Data(contentsOf: result.directory.appendingPathComponent("worktime.sqlite")) == bytes)
+            #expect(try Data(contentsOf: database) == bytes)
+            let files = try FileManager.default.contentsOfDirectory(atPath: result.directory.path).sorted()
+            #expect(files == ["COPY_COMPLETE.txt", "worktime.sqlite"])
+        }
+    }
+
+    @Test func `total byte limit rejects oversized sidecar before any output`() throws {
+        try fixture { source, destination in
+            let database = source.appendingPathComponent("worktime.sqlite")
+            let bytes = Data("x".utf8)
+            try BackupFile.publish(bytes, to: database)
+            let sidecar = source.appendingPathComponent("worktime.sqlite-wal")
+            try BackupFile.publish(Data(), to: sidecar)
+            let handle = try FileHandle(forWritingTo: sidecar)
+            defer { try? handle.close() }
+            // A sparse file exceeds the aggregate limit by one byte.
+            try handle.truncate(atOffset: UInt64(BackupFile.maxSupportedBytes))
+            #expect(throws: RawDatabasePreservationError.tooLarge) {
+                try RawDatabasePreservation.write(from: database, in: destination)
+            }
+            #expect(try FileManager.default.contentsOfDirectory(atPath: destination.path).isEmpty)
+            #expect(try Data(contentsOf: database) == bytes)
+            #expect(try FileManager.default.attributesOfItem(atPath: sidecar.path)[.size] as? Int ==
+                BackupFile.maxSupportedBytes)
+        }
+    }
+
     @Test func `managed directory and pending erasure are excluded from raw preservation`() throws {
         try fixture { source, destination in
             let database = source.appendingPathComponent("worktime.sqlite")

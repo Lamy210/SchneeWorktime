@@ -29,7 +29,7 @@
 
         var canPreserveUnavailableDatabase: Bool {
             !ready && controller == nil && schemaTwoWorkSession == nil && sessionLock != nil &&
-                !maintenanceInProgress && !choosingBackupDestination
+                !maintenanceInProgress && !choosingBackupDestination && !schemaTwoWorkBusy
         }
 
         func chooseRawPreservationDestination() {
@@ -39,7 +39,7 @@
             backupNotice = nil
             guard let directory = WorktimeExportFormat.backup.chooseDirectory(initialDirectory: nil) else { return }
             guard !ready, controller == nil, schemaTwoWorkSession == nil, schemaTwoInspection == nil,
-                  sessionLock != nil, !maintenanceInProgress
+                  sessionLock != nil, !maintenanceInProgress, !schemaTwoWorkBusy
             else { return }
             do {
                 let result = try RawDatabasePreservation.write(from: databaseURL(), in: directory)
@@ -66,7 +66,9 @@
             choosingBackupDestination = true
             defer { choosingBackupDestination = false }
             guard let directory = WorktimeExportFormat.backup.chooseDirectory(initialDirectory: nil) else { return }
-            guard !ready, controller == nil, sessionLock != nil, !maintenanceInProgress else { return }
+            guard !ready, controller == nil, schemaTwoWorkSession == nil, sessionLock != nil,
+                  !maintenanceInProgress, !schemaTwoWorkBusy
+            else { return }
             let name = "SchneeWorktime-preserved-\(UUID().uuidString).json"
             do {
                 try PreservationBackup.write(
