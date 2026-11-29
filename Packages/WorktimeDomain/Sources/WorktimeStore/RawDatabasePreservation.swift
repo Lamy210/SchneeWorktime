@@ -19,7 +19,9 @@ public struct RawDatabasePreservationResult: Sendable {
 /// The caller holds the exclusive app session lock and stops all DB writers.
 /// Never opens SQLite, repairs the source, or promotes the copy to a live DB.
 public enum RawDatabasePreservation {
-    private static let names = ["worktime.sqlite", "worktime.sqlite-journal", "worktime.sqlite-wal", "worktime.sqlite-shm"]
+    private static let names = [
+        "worktime.sqlite", "worktime.sqlite-journal", "worktime.sqlite-wal", "worktime.sqlite-shm"
+    ]
     private static let maxTotalBytes = BackupFile.maxSupportedBytes
 
     private struct Capture: Equatable {
