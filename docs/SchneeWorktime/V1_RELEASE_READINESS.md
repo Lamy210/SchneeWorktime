@@ -2,6 +2,25 @@
 
 ## 判定: NO-GO（検証未完了）
 
+## 2026-11-29 再監査（#164統合時点）
+
+確認対象は main `122490b9618f422113ce7e7418f75fbcdf8a046f`。この章を以前の時点の記述より優先する。リリース判定は **NO-GO**。
+
+- [Tests](https://github.com/Lamy210/SchneeWorktime/actions/runs/46248981688): Worktime Domain 594 tests / 127 suites成功、macOSアプリ組み立て成功。実機QAの代替ではない。
+- [Quality](https://github.com/Lamy210/SchneeWorktime/actions/runs/46248981696): OpenSpec `initial-worktime-mvp --strict` 成功、受入証跡台帳の構造検証成功。
+- [Secure File Identity](https://github.com/Lamy210/SchneeWorktime/actions/runs/46248981771) / [Release Isolation TDD](https://github.com/Lamy210/SchneeWorktime/actions/runs/46248981710): 成功。
+- [Swift Quality](https://github.com/Lamy210/SchneeWorktime/actions/runs/46248981707): 行長1件で失敗。全必須CI成功ではない。#166に修正PRあり。
+- P0台帳は148件中145 unverified / 3 blocked（AC-31/74/134）。横断8ゲートは5 unverified / 3 blocked。OpenSpec tasksは87件中11チェック済み。実装率とは区別し、このPRで合格・チェック済みへ変更しない。
+
+| ブロッカー | 実装済みの到達点 | 残りの受入条件 |
+|---|---|---|
+| #112 schema-2・容量 | 通常打刻、訂正、通知、希望退勤、外部backup、限定復元、DB論理resetを接続 | 全通常動線の同等性レビュー、残る操作、容量上限・ディスク不足・異常終了 |
+| #113 AC-74/134 | 管理台帳・バックアップUI、消去intent、永続進捗、完了receiptを統合 | #163の実行コア回帰、明示確認UI・通知停止・中断復旧UI、診断範囲、電源断 |
+| #112/#114 AC-31 | 起動失敗時の保全案内、正常DBの読取検証 | #165の破損DB・補助ファイル非破壊保全、隔離復旧、容量不足・実機検証 |
+| #114 RC・受入 | 対象SHAの機能テスト・strictの証跡確認 | 全CI成功、最新RC artifact/hash/architecture、実機通知・VoiceOver・多画面・更新・性能・個別AC証跡 |
+
+次の実装優先順は、#163・#165・#166の検証と統合、全消去の実行・復旧導線、AC-31の隔離復旧契約と障害注入、容量と性能の実測、実機QAとRC・P0証跡である。実際の配布や利用者データの操作は行わない。
+
 ## 保存形式のリリース方針変更
 
 未リリースのため、v1.0ではschema-1との後方互換、自動移行、ダウングレードを要求しない。初回公開時は新規schema-2 DBのみを正式形式とする。既存の開発用schema-1や不正なDBがある場合、データを無断削除・自動初期化するのではなく拒否し、利用者に明示保全を求める。schema-2専用のアプリケーション層セッションと基本打刻・通知・希望退勤・未観測区間訂正のDesktopModel接続は統合済み（#133、#135〜137）。未接続の訂正・復元・削除などのP0と実機受入は残っているため、配布承認は未達。
