@@ -22,7 +22,9 @@ struct RawDatabasePreservationTests {
     @Test func `corrupt database and sidecars are preserved without SQLite recovery`() throws {
         try fixture { source, destination in
             let database = source.appendingPathComponent("worktime.sqlite")
-            let names = ["worktime.sqlite", "worktime.sqlite-wal", "worktime.sqlite-shm"]
+            let names = [
+                "worktime.sqlite", "worktime.sqlite-journal", "worktime.sqlite-wal", "worktime.sqlite-shm"
+            ]
             for name in names {
                 try BackupFile.publish(Data("invalid-\(name)".utf8), to: source.appendingPathComponent(name))
             }
@@ -33,9 +35,9 @@ struct RawDatabasePreservationTests {
                 #expect(try Data(contentsOf: source.appendingPathComponent(name)) == bytes)
                 #expect(try Data(contentsOf: result.directory.appendingPathComponent(name)) == bytes)
             }
-            #expect(FileManager.default.fileExists(
-                atPath: result.directory.appendingPathComponent("COPY_COMPLETE.txt").path
-            ))
+            let marker = result.directory.appendingPathComponent("COPY_COMPLETE.txt")
+            let expectedMarker = "Raw byte copy; NOT validated or restored.\n" + names.joined(separator: "\n") + "\n"
+            #expect(try String(contentsOf: marker, encoding: .utf8) == expectedMarker)
             let remaining = try FileManager.default.contentsOfDirectory(atPath: source.path).sorted()
             #expect(remaining == names.sorted())
         }
