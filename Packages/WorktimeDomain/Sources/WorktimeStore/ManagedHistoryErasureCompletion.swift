@@ -81,6 +81,11 @@ enum ManagedHistoryErasureCompletion {
         }
     }
 
+    /// Read-only verification for an explicit recovery preview.
+    static func verifyRecovery(databaseURL: URL, intent: ManagedHistoryErasureIntent, now: Int64) throws {
+        _ = try inspect(databaseURL: databaseURL, intent: intent, now: now)
+    }
+
     private static func clearRegistry(
         databaseURL: URL, intent: ManagedHistoryErasureIntent, now: Int64
     ) throws {
