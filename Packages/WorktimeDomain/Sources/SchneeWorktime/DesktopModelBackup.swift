@@ -2,6 +2,7 @@
     import Foundation
     import WorktimeApplication
     import WorktimeDomain
+    import WorktimeStore
 
     extension DesktopModel {
         func chooseBackupDestination(format: WorktimeExportFormat = .backup) {
@@ -29,6 +30,23 @@
         var canPreserveUnavailableDatabase: Bool {
             !ready && controller == nil && schemaTwoWorkSession == nil && sessionLock != nil &&
                 !maintenanceInProgress && !choosingBackupDestination
+        }
+
+        func chooseRawPreservationDestination() {
+            guard canPreserveUnavailableDatabase, schemaTwoInspection == nil else { return }
+            choosingBackupDestination = true
+            defer { choosingBackupDestination = false }
+            backupNotice = nil
+            guard let directory = WorktimeExportFormat.backup.chooseDirectory(initialDirectory: nil) else { return }
+            guard !ready, controller == nil, schemaTwoWorkSession == nil, schemaTwoInspection == nil,
+                  sessionLock != nil, !maintenanceInProgress
+            else { return }
+            do {
+                let result = try RawDatabasePreservation.write(from: databaseURL(), in: directory)
+                backupNotice = "DBと補助ファイルのバイト保全：\(result.directory.path)。復元可能性は未検証です。"
+            } catch {
+                backupNotice = "保全完了を確認できません。部分コピーは残る場合があります。原本を変更せず確認してください。"
+            }
         }
 
         func choosePreservationDestination() {

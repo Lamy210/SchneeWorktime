@@ -14,7 +14,13 @@
                 if let notice = model.backupNotice {
                     Text(notice).font(.caption).textSelection(.enabled)
                 }
-                Text("破損・未処理のSQLite補助ファイルがある場合は保全を拒否します。原本全体の保全を優先してください。")
+                Text("論理履歴が読めない場合はDB本体とSQLite補助ファイルのバイト保全を試せます。")
+                    .font(.caption)
+                Button("破損DBと補助ファイルを別フォルダへ保全") {
+                    model.chooseRawPreservationDestination()
+                }
+                .disabled(!model.canPreserveUnavailableDatabase || model.schemaTwoInspection != nil)
+                Text("復元は行いません。未完了消去中は拒否します。保存フォルダ全体の保全を優先してください。")
                     .font(.caption)
             }
         }

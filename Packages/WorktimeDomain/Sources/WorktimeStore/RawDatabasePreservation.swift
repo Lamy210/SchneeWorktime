@@ -44,6 +44,9 @@ public enum RawDatabasePreservation {
         guard fstat(fd, &info) == 0, info.st_uid == geteuid(), info.st_mode & 0o077 == 0 else {
             throw BackupFileError.unsafeDirectory
         }
+        guard try !ManagedHistoryStartupFence.hasPending(in: source) else {
+            throw ManagedHistoryPersistenceError.pendingIntent
+        }
         let captures = try capture(in: source)
         let name = "SchneeWorktime-raw-preservation-\(UUID().uuidString)"
         guard mkdirat(fd, name, 0o700) == 0 else { throw RawDatabasePreservationError.system(errno) }
@@ -54,7 +57,9 @@ public enum RawDatabasePreservation {
                 item.data, to: output.appendingPathComponent(item.name), maxBytes: maxTotalBytes
             )
         }
-        guard try capture(in: source) == captures else { throw RawDatabasePreservationError.sourceChanged }
+        guard try capture(in: source) == captures, try !ManagedHistoryStartupFence.hasPending(in: source) else {
+            throw RawDatabasePreservationError.sourceChanged
+        }
         for item in captures {
             guard try BackupFile.load(output.appendingPathComponent(item.name), maxBytes: maxTotalBytes) == item.data
             else { throw RawDatabasePreservationError.sourceChanged }
