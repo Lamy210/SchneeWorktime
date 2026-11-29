@@ -24,7 +24,7 @@
 ### 同日追記: #163・#166統合後
 
 - #163 は main `170e1184f95ce883de22ffd7af70889474eb65ab` に統合済み。[Tests](https://github.com/Lamy210/SchneeWorktime/actions/runs/46249637548)、[Quality](https://github.com/Lamy210/SchneeWorktime/actions/runs/46249637563)、[Secure File Identity](https://github.com/Lamy210/SchneeWorktime/actions/runs/46249637537)、[Release Isolation TDD](https://github.com/Lamy210/SchneeWorktime/actions/runs/46249637566) 成功。[Swift Quality](https://github.com/Lamy210/SchneeWorktime/actions/runs/46249637647) は失敗。
-- #166 のPR HEAD `39302c65a34cdc2b0688ab948009ec071cdbee62` は必須5 CI成功（[Swift Quality](https://github.com/Lamy210/SchneeWorktime/actions/runs/46249488160)）。main `179d99f462fb148dc7dcdca0cf2e7ff30ab0cc50` へ統合済み。統合版のpush CI完了・実機QAはこの追記では未確認。P0台帳・OpenSpecのチェック状態は変更しない。
+- #166 のPR HEAD `39302c65a34cdc2b0688ab948009ec071cdbee62` は必須5 CI成功（[Swift Quality](https://github.com/Lamy210/SchneeWorktime/actions/runs/46249488160)）。main `179d99f462fb148dc7dcdca0cf2e7ff30ab0cc50` へ統合済み。統合版では [Swift Quality](https://github.com/Lamy210/SchneeWorktime/actions/runs/46254153225) が #163 由来の別のSwiftFormat指摘（blankLinesBetweenScopes）で失敗し、#168を作成。全CI成功・実機QAは未確認。P0台帳・OpenSpecのチェック状態は変更しない。
 
 ## 保存形式のリリース方針変更
 
