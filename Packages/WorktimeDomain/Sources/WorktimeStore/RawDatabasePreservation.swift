@@ -66,8 +66,8 @@ public enum RawDatabasePreservation {
         }
         // A marker distinguishes a complete byte copy from an interrupted
         // output directory. It is not proof of recoverability or authenticity.
-        let manifest = Data(("Raw byte copy; NOT validated or restored.\n" +
-            captures.map(\.name).joined(separator: "\n") + "\n").utf8)
+        let fileList = captures.map(\.name).joined(separator: "\n")
+        let manifest = Data("Raw byte copy; NOT validated or restored.\n\(fileList)\n".utf8)
         try BackupFile.publish(manifest, to: output.appendingPathComponent("COPY_COMPLETE.txt"))
         return RawDatabasePreservationResult(directory: output, files: captures.map(\.name))
     }
