@@ -11,6 +11,7 @@ package struct JournalV2ConfirmedManagedErasure {
     package var scope: ManagedHistoryScopePreview {
         plan.scope
     }
+
     let plan: JournalV2ManagedErasurePlan
 }
 
