@@ -77,6 +77,31 @@ struct ManagedErasureAbandonmentTests {
         }
     }
 
+    @Test func `byte changes invalidate an otherwise identical intent before abandonment`() throws {
+        try fixture { url, repository, intent in
+            let root = url.deletingLastPathComponent()
+            let original = try repository.load(now: 102)
+            try ManagedHistoryErasureIntentFile.publish(intent, in: root)
+            let plan = try ManagedErasureAbandonment.preview(databaseURL: url, now: 103)
+            let marker = root.appendingPathComponent(ManagedHistoryErasureIntentFile.filename)
+            let bytes = try BackupFile.load(marker, maxBytes: ManagedHistoryErasureIntent.maxBytes)
+            var modified = bytes
+            modified.append(10)
+            try BackupFile.replaceMetadata(
+                modified, at: marker, matching: bytes, maxBytes: ManagedHistoryErasureIntent.maxBytes
+            )
+            #expect(throws: ManagedErasureAbandonmentError.staleConfirmation) {
+                try ManagedErasureAbandonment.abandon(
+                    plan, consent: "未確定の消去を取り消す", notificationsSettled: true, now: 104
+                )
+            }
+            #expect(try BackupFile.load(marker, maxBytes: ManagedHistoryErasureIntent.maxBytes) == modified)
+            #expect(try ManagedHistoryStartupFence.hasPending(in: root))
+            let saved = try JournalV2Repository.inspectReadOnly(url: url, now: 105)
+            #expect(JournalV2Repository.sameCommittedState(original, saved))
+        }
+    }
+
     @Test func `target generation cannot abandon a committed reset`() throws {
         try fixture { url, repository, intent in
             let root = url.deletingLastPathComponent()
