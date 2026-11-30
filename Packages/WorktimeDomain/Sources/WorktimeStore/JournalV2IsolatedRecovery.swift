@@ -43,7 +43,8 @@ package enum JournalV2IsolatedRecovery {
               !input.pathComponents.starts(with: root.pathComponents)
         else { throw BackupFileError.invalidDestination }
         guard try !ManagedHistoryStartupFence.hasPending(in: root),
-              try !ManagedHistoryRegistration.pending(in: root) else {
+              try !ManagedHistoryRegistration.pending(in: root)
+        else {
             throw ManagedHistoryPersistenceError.pendingIntent
         }
         let bytes = try BackupFile.load(input, maxBytes: JournalV2Backup.maxBytes)

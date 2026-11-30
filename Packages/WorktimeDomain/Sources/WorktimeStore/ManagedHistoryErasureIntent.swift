@@ -198,12 +198,16 @@ package enum ManagedHistoryStartupFence {
             ManagedHistoryRegistryFile.filename, ManagedHistoryInventory.directoryName,
             ManagedHistoryRegistration.filename
         ]
-        if try hasPending(in: root) { return true }
+        if try hasPending(in: root) {
+            return true
+        }
         for name in names where try exists(root.appendingPathComponent(name)) {
             return true
         }
         for suffix in ["-journal", "-wal", "-shm"] {
-            if try exists(URL(fileURLWithPath: url.path + suffix)) { return true }
+            if try exists(URL(fileURLWithPath: url.path + suffix)) {
+                return true
+            }
         }
         return false
     }

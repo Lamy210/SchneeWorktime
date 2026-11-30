@@ -24,7 +24,9 @@ struct ManagedHistoryRegistration: Codable, Equatable {
 
     static func pending(in root: URL) throws -> Bool {
         var info = stat()
-        if lstat(root.appendingPathComponent(filename).path, &info) == 0 { return true }
+        if lstat(root.appendingPathComponent(filename).path, &info) == 0 {
+            return true
+        }
         guard errno == ENOENT else { throw ManagedHistoryInventoryError.system(errno) }
         return false
     }
