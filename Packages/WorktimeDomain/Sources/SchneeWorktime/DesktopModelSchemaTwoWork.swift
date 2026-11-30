@@ -2,6 +2,7 @@
     import Foundation
     import WorktimeApplication
     import WorktimeDomain
+    import WorktimeStore
 
     extension DesktopModel {
         var schemaTwoActionContext: JournalV2WorkActionContext? {
@@ -183,7 +184,11 @@
             schemaTwoWorkSession = nil
             schemaTwoWorkGlance = nil
             schemaTwoInspection = nil
-            schemaTwoWorkNotice = "観測または保存を確認できません。再操作せず、原本を保全してください：\(error)"
+            if (error as? CatalogPersistenceError) == .reservedExitCapacity {
+                schemaTwoWorkNotice = "退勤・観測の予約容量を確保できません。未確認時間を実働にせず記録を停止しました。"
+            } else {
+                schemaTwoWorkNotice = "観測または保存を確認できません。再操作せず、原本を保全してください：\(error)"
+            }
             reminderStateUntrusted = true
             queueReminders(force: true)
         }

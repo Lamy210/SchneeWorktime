@@ -42,8 +42,11 @@
                   sessionLock != nil, !maintenanceInProgress, !schemaTwoWorkBusy
             else { return }
             do {
-                let result = try RawDatabasePreservation.write(from: databaseURL(), in: directory)
-                backupNotice = "DBと補助ファイルのバイト保全：\(result.directory.path)。復元可能性は未検証です。"
+                let source = try databaseURL()
+                runUnavailableMaintenance(failure: "保全完了を確認できません。部分コピーを保全してください。") {
+                    let result = try RawDatabasePreservation.write(from: source, in: directory)
+                    return "DBと補助ファイルのバイト保全：\(result.directory.path)。復元可能性は未検証です。"
+                }
             } catch {
                 backupNotice = "保全完了を確認できません。部分コピーは残る場合があります。原本を変更せず確認してください。"
             }
