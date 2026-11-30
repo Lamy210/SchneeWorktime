@@ -79,10 +79,11 @@ enum ManagedHistoryBackupWriter {
         _ data: Data, epoch: UUID, in root: URL,
         beforeRegistryUpdate: () throws -> Void = {}
     ) throws -> ManagedHistoryEntry {
-        guard try !ManagedHistoryStartupFence.hasPending(in: root),
-              try !ManagedHistoryRegistration.pending(in: root)
-        else {
+        guard try !ManagedHistoryStartupFence.hasPending(in: root) else {
             throw ManagedHistoryPersistenceError.pendingIntent
+        }
+        guard try !ManagedHistoryRegistration.pending(in: root) else {
+            throw ManagedHistoryPersistenceError.incompleteInventory
         }
         let registryURL = root.appendingPathComponent(ManagedHistoryRegistryFile.filename)
         let original = try BackupFile.load(registryURL, maxBytes: ManagedHistoryRegistry.maxBytes)

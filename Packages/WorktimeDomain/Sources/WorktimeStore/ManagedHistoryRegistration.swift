@@ -54,7 +54,7 @@ struct ManagedHistoryRegistration: Codable, Equatable {
         if let item = inventory.items.first(where: { $0.name == intent.name }) {
             try finishFile(
                 intent, item: item, current: current, now: now, root: root,
-                original: original, actual: actual, actualBytes: actualBytes
+                registry: RegistryState(original: original, actual: actual, bytes: actualBytes)
             )
         } else {
             // Publication never occurred. No file is created or adopted here.
@@ -69,10 +69,15 @@ struct ManagedHistoryRegistration: Codable, Equatable {
         guard try !pending(in: root) else { throw ManagedHistoryPersistenceError.verificationFailed }
     }
 
+    private struct RegistryState {
+        let original: ManagedHistoryRegistry
+        let actual: ManagedHistoryRegistry
+        let bytes: Data
+    }
+
     private static func finishFile(
         _ intent: Self, item: ManagedHistoryInventoryItem, current: JournalV2LiveState,
-        now: Int64, root: URL, original: ManagedHistoryRegistry,
-        actual: ManagedHistoryRegistry, actualBytes: Data
+        now: Int64, root: URL, registry: RegistryState
     ) throws {
         let file = root.appendingPathComponent(ManagedHistoryInventory.directoryName)
             .appendingPathComponent(intent.name)
@@ -84,19 +89,19 @@ struct ManagedHistoryRegistration: Codable, Equatable {
         let entry = try ManagedHistoryBackupWriter.verifiedEntry(
             file: file, id: intent.id, epoch: intent.epoch, data: payload
         )
-        let next = try ManagedHistoryRegistry(entries: original.entries + [entry])
+        let next = try ManagedHistoryRegistry(entries: registry.original.entries + [entry])
         let verified = try ManagedHistoryInventoryReader.inspect(applicationDirectory: root, registry: next)
         guard verified.isComplete, let identity = verified.directoryIdentity,
               identity.device == intent.directory.device, identity.inode == intent.directory.inode
         else { throw ManagedHistoryPersistenceError.incompleteInventory }
-        if actualBytes == intent.originalRegistry, item.status == .unregistered {
+        if registry.bytes == intent.originalRegistry, item.status == .unregistered {
             let encoded = try JSONEncoder().encode(next)
             try BackupFile.replaceMetadata(
                 encoded, at: root.appendingPathComponent(ManagedHistoryRegistryFile.filename),
-                matching: actualBytes, maxBytes: ManagedHistoryRegistry.maxBytes
+                matching: registry.bytes, maxBytes: ManagedHistoryRegistry.maxBytes
             )
         } else {
-            guard actual == next, item.status == .verified else {
+            guard registry.actual == next, item.status == .verified else {
                 throw ManagedHistoryPersistenceError.incompleteInventory
             }
         }
