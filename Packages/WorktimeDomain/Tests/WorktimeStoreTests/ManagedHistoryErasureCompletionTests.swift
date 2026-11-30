@@ -80,7 +80,11 @@ struct ManagedHistoryErasureCompletionTests {
                     }
                 }
                 #expect(try ManagedHistoryStartupFence.hasPending(in: root))
-                try ManagedHistoryErasureCompletion.finish(databaseURL: url, intent: intent, now: 107)
+                let plan = try ManagedErasureRecovery.preview(databaseURL: url, now: 107)
+                #expect(plan.snapshot == .completionReceiptPresent)
+                try ManagedErasureRecovery.resume(
+                    plan, consent: "全履歴削除を再開", notificationsSettled: true, now: 107
+                )
                 #expect(try !ManagedHistoryStartupFence.hasPending(in: root))
                 let registry = try ManagedHistoryRegistryFile.load(in: root)
                 #expect(registry.entries.isEmpty)
@@ -114,6 +118,9 @@ struct ManagedHistoryErasureCompletionTests {
             try bytes.write(to: unknown)
             #expect(throws: ManagedHistoryPersistenceError.incompleteInventory) {
                 try ManagedHistoryErasureCompletion.finish(databaseURL: url, intent: intent, now: 107)
+            }
+            #expect(throws: ManagedHistoryPersistenceError.incompleteInventory) {
+                try ManagedErasureRecovery.preview(databaseURL: url, now: 108)
             }
             #expect(try Data(contentsOf: unknown) == bytes)
             #expect(try ManagedHistoryStartupFence.hasPending(in: root))
