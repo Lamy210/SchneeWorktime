@@ -11,7 +11,7 @@ public enum DesktopStorageLaunchDecision: Sendable, Equatable {
 }
 
 public enum DesktopStorageLaunchError: Error, Equatable {
-    case pendingManagedErasure
+    case pendingManagedErasure, missingDatabaseWithHistoryArtifacts
 }
 
 /// Before the v1 UI cutover, a release build must never create or write schema-1.
@@ -27,6 +27,9 @@ public enum DesktopStorageLaunchGuard {
         }
         switch try WorktimeDatabaseFormatProbe.inspect(url: url) {
         case .missing:
+            guard try !ManagedHistoryStartupFence.hasPriorHistoryArtifacts(for: url) else {
+                throw DesktopStorageLaunchError.missingDatabaseWithHistoryArtifacts
+            }
             if createIfMissing {
                 return allowLegacyDevelopment ? .legacyDevelopmentOnly : .newInstallRequiresSchemaTwoUI
             }

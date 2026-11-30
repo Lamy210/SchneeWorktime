@@ -189,6 +189,25 @@ package enum ManagedHistoryStartupFence {
         return false
     }
 
+    /// A missing DB is not a fresh installation if app-owned history metadata
+    /// or an SQLite sidecar remains. Presence alone is enough to stop creation.
+    package static func hasPriorHistoryArtifacts(for database: URL) throws -> Bool {
+        let url = try DatabaseFileGuard.canonicalURL(database)
+        let root = url.deletingLastPathComponent()
+        let names = [
+            ManagedHistoryRegistryFile.filename, ManagedHistoryInventory.directoryName,
+            ManagedHistoryRegistration.filename
+        ]
+        if try hasPending(in: root) { return true }
+        for name in names where try exists(root.appendingPathComponent(name)) {
+            return true
+        }
+        for suffix in ["-journal", "-wal", "-shm"] {
+            if try exists(URL(fileURLWithPath: url.path + suffix)) { return true }
+        }
+        return false
+    }
+
     private static func exists(_ url: URL) throws -> Bool {
         let path = url.path
         var info = stat()

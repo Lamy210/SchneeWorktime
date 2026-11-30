@@ -2,9 +2,18 @@ name: Schema-2 Stress and Performance
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'Packages/WorktimeDomain/Sources/WorktimeStore/**'
+      - 'Packages/WorktimeDomain/Tests/WorktimeStoreTests/JournalV2BenchmarkTests.swift'
+      - '.github/workflows/schema-two-stress.yml'
 
 permissions:
   contents: read
+
+concurrency:
+  group: schema-two-stress-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   measure:
