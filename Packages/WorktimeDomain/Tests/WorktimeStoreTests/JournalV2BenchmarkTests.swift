@@ -13,7 +13,8 @@ struct JournalV2BenchmarkTests {
     }
 
     private func withFixture(
-        days: Int, _ body: (URL, JournalV2Repository, JournalV2Session, Int64) throws -> Void
+        days: Int, paddedActive: Bool = false,
+        _ body: (URL, JournalV2Repository, JournalV2Session, Int64) throws -> Void
     ) throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(
@@ -29,7 +30,8 @@ struct JournalV2BenchmarkTests {
         }
         let archive = root.appendingPathComponent("benchmark.json")
         let now = Int64(days) * 86400 + 36000
-        try BackupFile.publish(try makeArchive(days), to: archive, maxBytes: JournalV2Backup.maxBytes)
+        let bytes = try makeArchive(days, paddedActive: paddedActive)
+        try BackupFile.publish(bytes, to: archive, maxBytes: JournalV2Backup.maxBytes)
         let candidate = try JournalV2IsolatedRecovery.create(
             archive: archive, liveDatabase: live.appendingPathComponent("worktime.sqlite"), in: output, now: now
         )
@@ -38,7 +40,7 @@ struct JournalV2BenchmarkTests {
         try body(candidate.databaseURL, repository, session, now)
     }
 
-    private func makeArchive(_ days: Int) throws -> Data {
+    private func makeArchive(_ days: Int, paddedActive: Bool) throws -> Data {
         var events: [Data] = []
         let encoder = JSONEncoder()
         for index in 0 ..< days {
@@ -49,6 +51,17 @@ struct JournalV2BenchmarkTests {
             events.append(try encoder.encode(
                 JournalEvent(action: .command(.clockOut(confirmBreak: false), at: end), now: end)
             ))
+        }
+        if paddedActive {
+            let now = Int64(days) * 86400 + 36000
+            let start = JournalCommand.clockIn(id: UUID(), target: 25200, expectedRest: 3600)
+            events.append(try encoder.encode(JournalEvent(action: .command(start, at: now), now: now)))
+            // JSON permits trailing whitespace. Use exact real payload sizes, not a fake capacity value.
+            events = events.map { bytes in
+                var padded = bytes
+                padded.append(Data(repeating: 0x20, count: JournalRowCodec.maxRowBytes - bytes.count))
+                return padded
+            }
         }
         return try encoder.encode(Archive(revision: Int64(events.count), payloads: events))
     }
@@ -69,6 +82,30 @@ struct JournalV2BenchmarkTests {
             #expect(JournalV2Repository.sameCommittedState(updated, actual))
             #expect(updated.version == started.version)
             #expect(updated.checkpoint?.observedAt == now + 10)
+        }
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["WORKTIME_CAPACITY_STRESS"] == "1"))
+    func `actual near byte limit rejects observation without mutation and reserves exit`() throws {
+        try withFixture(days: 511, paddedActive: true) { _, repository, session, now in
+            #expect(session.version.revision == 1023)
+            #expect(session.journalCapacity.remainingBytes == JournalRowCodec.maxRowBytes)
+            let id = try #require(session.catalog.activeID)
+            #expect(throws: CatalogPersistenceError.reservedExitCapacity) {
+                try repository.recordObservation(
+                    dayID: id, gap: .init(start: now, end: now + 10), now: now + 10, matching: session
+                )
+            }
+            let preserved = try repository.load(now: now + 10)
+            #expect(JournalV2Repository.sameCommittedState(session, preserved))
+            // Store-level synthetic command only. This does not assert controller gap recovery.
+            let ended = try repository.apply(
+                .clockOut(confirmBreak: false), at: now + 10, now: now + 10, matching: session
+            )
+            #expect(ended.catalog.activeID == nil)
+            #expect(ended.version.revision == 1024)
+            let remaining = try #require(ended.journalCapacity.remainingBytes)
+            #expect(remaining < JournalRowCodec.maxRowBytes)
         }
     }
 
