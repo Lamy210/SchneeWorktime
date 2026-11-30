@@ -3,11 +3,15 @@ import WorktimeStore
 
 package enum ManagedErasureRecoverySummary {
     package static func read(databaseURL: URL, now: Int64) throws -> String {
-        switch try ManagedErasureRecoveryInspection.inspect(databaseURL: databaseURL, now: now) {
+        try describe(ManagedErasureRecoveryInspection.inspect(databaseURL: databaseURL, now: now))
+    }
+
+    package static func describe(_ snapshot: ManagedErasureRecoverySnapshot) -> String {
+        switch snapshot {
         case .none:
             "未完了消去のマーカーは見つかりません。"
         case .needsNewConfirmation:
-            "旧保存世代を確認しました。消去の再確認が必要です。"
+            "旧保存世代を確認しました。未確定消去の取消を検討してください。"
         case let .awaitingProgress(total):
             "新しい空の保存世代を確認しました。管理ファイル\(total)件の進捗初期化は未確認です。"
         case let .progress(completed, total, armed):

@@ -9,6 +9,7 @@ package enum ManagedErasureRecoveryError: Error, Equatable {
 package struct ManagedErasureRecoveryPlan: Equatable {
     package let snapshot: ManagedErasureRecoverySnapshot
     fileprivate let databaseURL: URL
+    fileprivate let identity: DatabaseFileGuard.Identity
     fileprivate let markers: RecoveryMarkers
     fileprivate let intent: ManagedHistoryErasureIntent
 }
@@ -39,15 +40,19 @@ private struct RecoveryMarkers: Equatable {
 /// without writable sessions. Never invoked by startup or automatic retries.
 package enum ManagedErasureRecovery {
     package static func preview(databaseURL: URL, now: Int64) throws -> ManagedErasureRecoveryPlan {
-        let root = databaseURL.deletingLastPathComponent()
+        let url = try DatabaseFileGuard.canonicalURL(databaseURL)
+        let identity = try DatabaseFileGuard.preservationIdentity(url)
+        let root = url.deletingLastPathComponent()
         let before = try RecoveryMarkers.read(in: root)
-        let snapshot = try ManagedErasureRecoveryInspection.inspect(databaseURL: databaseURL, now: now)
-        let intent = try recoveryIntent(snapshot: snapshot, markers: before, databaseURL: databaseURL, now: now)
-        guard try RecoveryMarkers.read(in: root) == before else {
+        let snapshot = try ManagedErasureRecoveryInspection.inspect(databaseURL: url, now: now)
+        let intent = try recoveryIntent(snapshot: snapshot, markers: before, databaseURL: url, now: now)
+        guard try RecoveryMarkers.read(in: root) == before,
+              try DatabaseFileGuard.preservationIdentity(url) == identity
+        else {
             throw ManagedErasureRecoveryError.staleConfirmation
         }
         return ManagedErasureRecoveryPlan(
-            snapshot: snapshot, databaseURL: databaseURL, markers: before, intent: intent
+            snapshot: snapshot, databaseURL: url, identity: identity, markers: before, intent: intent
         )
     }
 
