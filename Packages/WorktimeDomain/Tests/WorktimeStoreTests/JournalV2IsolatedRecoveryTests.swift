@@ -28,12 +28,14 @@ struct JournalV2IsolatedRecoveryTests {
         try body(live, archive, output, started)
     }
 
-    @Test func `isolated candidate preserves corrupt original and archive without reusing epoch or checkpoint`() throws {
+    @Test func `isolated candidate preserves corrupt original with fresh epoch and no checkpoint`() throws {
         try fixture { live, archive, output, started in
             let bytes = Data("corrupt original".utf8)
             try bytes.write(to: live)
             let backup = try BackupFile.load(archive)
-            let result = try JournalV2IsolatedRecovery.create(archive: archive, liveDatabase: live, in: output, now: 110)
+            let result = try JournalV2IsolatedRecovery.create(
+                archive: archive, liveDatabase: live, in: output, now: 110
+            )
             #expect(result.sourceVersion == started.version)
             #expect(result.candidateVersion.epoch != started.version.epoch)
             let recovered = try JournalV2Repository.inspectReadOnly(url: result.databaseURL, now: 111)
