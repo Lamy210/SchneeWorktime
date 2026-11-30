@@ -136,6 +136,53 @@ struct ManagedHistoryBackupWriterTests {
         }
     }
 
+    @Test func `interrupted producer registration completes after live history advances`() throws {
+        try fixture { root, repository in
+            try ManagedHistoryBackupWriter.initializeEmpty(in: root)
+            let session = try repository.load(now: 100)
+            let bytes = try repository.makeBackup(now: 100, matching: session)
+            #expect(throws: ManagedHistoryPersistenceError.verificationFailed) {
+                try ManagedHistoryBackupWriter.publish(bytes, epoch: session.version.epoch, in: root) {
+                    throw ManagedHistoryPersistenceError.verificationFailed
+                }
+            }
+            #expect(try ManagedHistoryRegistration.pending(in: root))
+            #expect(throws: ManagedHistoryPersistenceError.pendingIntent) {
+                try repository.commitReset(repository.previewReset(now: 101, matching: session), now: 101)
+            }
+            let started = try repository.apply(
+                .clockIn(id: UUID(), profile: WorkdayProfile()), at: 102, now: 102,
+                matching: session, observedAt: 102
+            )
+            try repository.completeManagedHistoryRegistration(now: 103, matching: started)
+            #expect(try !ManagedHistoryRegistration.pending(in: root))
+            let registry = try ManagedHistoryRegistryFile.load(in: root)
+            #expect(registry.entries.count == 1)
+            let entry = try #require(registry.entries.first)
+            let file = root.appendingPathComponent(ManagedHistoryInventory.directoryName)
+                .appendingPathComponent(entry.name)
+            #expect(try BackupFile.load(file) == bytes)
+            let actual = try repository.load(now: 104)
+            #expect(JournalV2Repository.sameCommittedState(started, actual))
+        }
+    }
+
+    @Test func `unmarked or altered orphan is not registered`() throws {
+        try fixture { root, repository in
+            try ManagedHistoryBackupWriter.initializeEmpty(in: root)
+            let session = try repository.load(now: 100)
+            let directory = root.appendingPathComponent(ManagedHistoryInventory.directoryName)
+            let unknown = directory.appendingPathComponent("unknown.json")
+            let data = Data("unknown".utf8)
+            try BackupFile.publish(data, to: unknown)
+            #expect(throws: BackupFileError.self) {
+                try repository.completeManagedHistoryRegistration(now: 101, matching: session)
+            }
+            #expect(try BackupFile.load(unknown) == data)
+            #expect(try ManagedHistoryRegistryFile.load(in: root).entries.isEmpty)
+        }
+    }
+
     @Test func `interrupted registration preserves unregistered backup and stops further publication`() throws {
         try fixture { root, repository in
             try ManagedHistoryBackupWriter.initializeEmpty(in: root)

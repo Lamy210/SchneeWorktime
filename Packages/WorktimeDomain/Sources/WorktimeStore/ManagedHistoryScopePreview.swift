@@ -45,7 +45,8 @@ enum ManagedHistoryScopeReader {
         guard try !ManagedHistoryStartupFence.hasPending(in: root) else {
             return summary(session, state: .pendingErasure)
         }
-        let state: ManagedHistoryScopeState = inventory.isComplete ? .inventoried : .inconsistent
+        let pending = try ManagedHistoryRegistration.pending(in: root)
+        let state: ManagedHistoryScopeState = inventory.isComplete && !pending ? .inventoried : .inconsistent
         return summary(session, state: state, registry: registry, inventory: inventory)
     }
 

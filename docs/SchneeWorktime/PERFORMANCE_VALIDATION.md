@@ -45,3 +45,5 @@ Activity Monitorまたは Instruments でCPU、メモリ、Energy Impact、Time 
 ### 実payload上限付近の任意ストレス試験
 
 `WORKTIME_CAPACITY_STRESS=1 swift test --package-path Packages/WorktimeDomain -c release --filter JournalV2BenchmarkTests`。合成JSONの末尾空白を利用して1023行×64KiBの実SQLite候補を作成し、残り64KiBで観測を拒否して原本状態不変・退勤rowの保存を照合する。通常CIでは無効（メモリ/I/O負荷が大きい）。これはStore層の試験で、Controllerの繰り返しギャップ回復や実ディスク満杯の保証ではない。未実行。
+
+手動の `Schema-2 Stress and Performance` workflowでrelease buildの任意ストレス・性能測定をまとめて実行できる。デフォルトブランチ統合後にworkflow_dispatch可能。通常必須CIとは分離し、測定値取得までは合格扱いにしない。

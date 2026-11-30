@@ -145,6 +145,9 @@ enum ManagedHistoryErasureIntentFile {
 
     static func publish(_ intent: ManagedHistoryErasureIntent, in directory: URL) throws {
         try intent.validate()
+        guard try !ManagedHistoryRegistration.pending(in: directory) else {
+            throw ManagedHistoryPersistenceError.pendingIntent
+        }
         let registry = try ManagedHistoryRegistryFile.load(in: directory)
         let inventory = try ManagedHistoryInventoryReader.inspect(applicationDirectory: directory, registry: registry)
         guard intent.registry == registry,
