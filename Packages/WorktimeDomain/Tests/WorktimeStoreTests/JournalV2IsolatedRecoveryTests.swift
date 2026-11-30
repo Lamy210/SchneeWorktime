@@ -67,6 +67,34 @@ struct JournalV2IsolatedRecoveryTests {
         }
     }
 
+    @Test func `failure before candidate commit rolls back rows and never publishes verification marker`() throws {
+        try fixture { live, archive, output, _ in
+            let original = try Data(contentsOf: live)
+            let source = try BackupFile.load(archive)
+            #expect(throws: RecoveryCandidateError.verificationFailed) {
+                try JournalV2IsolatedRecovery.create(
+                    archive: archive, liveDatabase: live, in: output, now: 110
+                ) {
+                    throw RecoveryCandidateError.verificationFailed
+                }
+            }
+            let folders = try FileManager.default.contentsOfDirectory(atPath: output.path)
+            #expect(folders.count == 1)
+            let name = try #require(folders.first)
+            let staging = output.appendingPathComponent(name)
+            let candidate = staging.appendingPathComponent("candidate.sqlite")
+            let state = try JournalV2Repository.inspectReadOnly(url: candidate, now: 111)
+            #expect(state.version.revision == 0)
+            #expect(state.catalog.days.isEmpty)
+            #expect(state.checkpoint == nil)
+            #expect(!FileManager.default.fileExists(
+                atPath: staging.appendingPathComponent("CANDIDATE_VERIFIED.txt").path
+            ))
+            #expect(try Data(contentsOf: live) == original)
+            #expect(try BackupFile.load(archive) == source)
+        }
+    }
+
     @Test func `pending erasure prevents isolated reconstruction even with a valid external archive`() throws {
         try fixture { live, archive, output, _ in
             let root = live.deletingLastPathComponent()

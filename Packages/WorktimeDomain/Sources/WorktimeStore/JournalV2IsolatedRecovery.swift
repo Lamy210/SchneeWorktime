@@ -21,7 +21,8 @@ package enum JournalV2IsolatedRecovery {
     /// Both archive and destination must be outside the live root.
     /// Failure leaves any partial output isolated, never automatically adopted.
     package static func create(
-        archive: URL, liveDatabase: URL, in directory: URL, now: Int64
+        archive: URL, liveDatabase: URL, in directory: URL, now: Int64,
+        beforeCommit: (() throws -> Void)? = nil
     ) throws -> JournalV2RecoveryCandidate {
         let live = try DatabaseFileGuard.canonicalURL(liveDatabase)
         let root = live.deletingLastPathComponent()
@@ -40,7 +41,7 @@ package enum JournalV2IsolatedRecovery {
         let store = try JournalV2LiveStore(url: url, createIfMissing: true, requireNew: true)
         let empty = try store.load(now: now)
         guard empty.version.epoch != decoded.version.epoch else { throw RecoveryCandidateError.verificationFailed }
-        try JournalV2RecoverySeed.write(decoded, to: url, matching: empty.version)
+        try JournalV2RecoverySeed.write(decoded, to: url, matching: empty.version, beforeCommit: beforeCommit)
         let actual = try store.load(now: now)
         guard actual.version.epoch == empty.version.epoch, actual.version.revision == decoded.version.revision,
               actual.rows == decoded.rows, actual.catalog == decoded.catalog, actual.checkpoint == nil,
@@ -72,7 +73,10 @@ package enum JournalV2IsolatedRecovery {
 /// Separate from rollback: accepts only a freshly created empty isolated DB.
 /// The caller has already validated every row and owns the isolated root.
 private enum JournalV2RecoverySeed {
-    static func write(_ backup: JournalV2RestorableBackup, to url: URL, matching version: StoreVersion) throws {
+    static func write(
+        _ backup: JournalV2RestorableBackup, to url: URL, matching version: StoreVersion,
+        beforeCommit: (() throws -> Void)?
+    ) throws {
         guard version.revision == 0 else { throw RecoveryCandidateError.verificationFailed }
         let identity = try DatabaseFileGuard.preservationIdentity(url)
         var pointer: OpaquePointer?
@@ -85,6 +89,7 @@ private enum JournalV2RecoverySeed {
         try execute(db, "BEGIN IMMEDIATE")
         do {
             try seed(db, backup: backup, matching: version)
+            try beforeCommit?()
             try execute(db, "COMMIT")
         } catch {
             try? execute(db, "ROLLBACK")

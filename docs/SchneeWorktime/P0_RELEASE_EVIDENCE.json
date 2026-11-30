@@ -216,7 +216,7 @@
       "test_ids": [],
       "evidence_urls": [],
       "source_sha": null,
-      "note": "破損DBからの自動置換を行わず、隔離保全と復旧試験の受入が未完了。"
+      "note": "原本の非破壊保全は#165統合済み。#173で外部schema-2バックアップの隔離候補とUIを実装中。候補採用・実機・障害受入は未達。"
     },
     "AC-32": {
       "status": "unverified",
@@ -440,7 +440,7 @@
       "test_ids": [],
       "evidence_urls": [],
       "source_sha": null,
-      "note": "DB内の論理削除はあるが、管理下のbackup・診断データと中断時の削除再開が未完了。"
+      "note": "DB・登録済み管理ファイル消去と明示取消/再開UIは#171まで統合済み。勤務由来診断データの全所在・実機検証が未完了。"
     },
     "AC-75": {
       "status": "unverified",
@@ -776,7 +776,7 @@
       "test_ids": [],
       "evidence_urls": [],
       "source_sha": null,
-      "note": "全削除中断後に旧世代を復元しない保証について端末・障害注入の受入が未完了。"
+      "note": "中断確認・確定前取消・確定後再開を#171まで統合済み。実機・強制終了・電源断の受入は未完了。"
     },
     "AC-135": {
       "status": "unverified",
@@ -1072,14 +1072,14 @@
       "test_ids": [],
       "evidence_urls": [],
       "source_sha": null,
-      "note": "内部バックアップ・診断データの削除範囲と中断後の安全な再開が未完了。"
+      "note": "登録済み管理ファイルの消去・明示取消/再開は統合済み。診断範囲と実機・障害注入の受入は未完了。"
     },
     "journal_capacity": {
       "status": "blocked",
       "test_ids": [],
       "evidence_urls": [],
       "source_sha": null,
-      "note": "上限到達時のactive勤務の安全な継続・終了を保証できず、schema-2ライブ採用は未実装。"
+      "note": "schema-2書込み経路とイベント件数予約は統合済み。#173でバイト予約を追加中。実容量上限付近・繰返す観測ギャップ・ENOSPCの受入は未完了。"
     },
     "release_candidate": {
       "status": "unverified",
@@ -1093,7 +1093,7 @@
       "test_ids": [],
       "evidence_urls": [],
       "source_sha": null,
-      "note": "10/100/500勤務日・CPU/RAM・省電力・起動時間の実測がない。"
+      "note": "旧schema-1の計測に加え#173でschema-2専用fixture/計測を追加中。数値SLO・実測・実機受入は未取得。"
     }
   }
 }
