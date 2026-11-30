@@ -42,7 +42,9 @@ package enum JournalV2IsolatedRecovery {
         guard directory.isFileURL, !parent.pathComponents.starts(with: root.pathComponents),
               !input.pathComponents.starts(with: root.pathComponents)
         else { throw BackupFileError.invalidDestination }
-        guard try !ManagedHistoryStartupFence.hasPending(in: root) else {
+        guard try !ManagedHistoryStartupFence.hasPending(in: root),
+              try !ManagedHistoryRegistration.pending(in: root)
+        else {
             throw ManagedHistoryPersistenceError.pendingIntent
         }
         let bytes = try BackupFile.load(input, maxBytes: JournalV2Backup.maxBytes)
@@ -60,7 +62,8 @@ package enum JournalV2IsolatedRecovery {
         guard actual.version.epoch == empty.version.epoch, actual.version.revision == decoded.version.revision,
               actual.rows == decoded.rows, actual.catalog == decoded.catalog, actual.checkpoint == nil,
               try BackupFile.load(input, maxBytes: JournalV2Backup.maxBytes) == bytes,
-              try !ManagedHistoryStartupFence.hasPending(in: root)
+              try !ManagedHistoryStartupFence.hasPending(in: root),
+              try !ManagedHistoryRegistration.pending(in: root)
         else { throw RecoveryCandidateError.verificationFailed }
         let notice = Data("Verified isolated candidate; NOT adopted; no portable checkpoint.\n".utf8)
         try BackupFile.publish(notice, to: staging.appendingPathComponent("CANDIDATE_VERIFIED.txt"))

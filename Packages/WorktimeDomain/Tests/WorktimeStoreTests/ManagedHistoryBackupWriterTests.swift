@@ -136,6 +136,128 @@ struct ManagedHistoryBackupWriterTests {
         }
     }
 
+    @Test func `interrupted producer registration completes after live history advances`() throws {
+        try fixture { root, repository in
+            try ManagedHistoryBackupWriter.initializeEmpty(in: root)
+            let session = try repository.load(now: 100)
+            let bytes = try repository.makeBackup(now: 100, matching: session)
+            #expect(throws: ManagedHistoryPersistenceError.verificationFailed) {
+                try ManagedHistoryBackupWriter.publish(bytes, epoch: session.version.epoch, in: root) {
+                    throw ManagedHistoryPersistenceError.verificationFailed
+                }
+            }
+            #expect(try ManagedHistoryRegistration.pending(in: root))
+            #expect(throws: ManagedHistoryPersistenceError.pendingIntent) {
+                try repository.commitReset(repository.previewReset(now: 101, matching: session), now: 101)
+            }
+            let started = try repository.apply(
+                .clockIn(id: UUID(), profile: WorkdayProfile()), at: 102, now: 102,
+                matching: session, observedAt: 102
+            )
+            try repository.completeManagedHistoryRegistration(now: 103, matching: started)
+            #expect(try !ManagedHistoryRegistration.pending(in: root))
+            let registry = try ManagedHistoryRegistryFile.load(in: root)
+            #expect(registry.entries.count == 1)
+            let entry = try #require(registry.entries.first)
+            let file = root.appendingPathComponent(ManagedHistoryInventory.directoryName)
+                .appendingPathComponent(entry.name)
+            #expect(try BackupFile.load(file) == bytes)
+            let actual = try repository.load(now: 104)
+            #expect(JournalV2Repository.sameCommittedState(started, actual))
+        }
+    }
+
+    @Test func `unmarked orphan is not registered`() throws {
+        try fixture { root, repository in
+            try ManagedHistoryBackupWriter.initializeEmpty(in: root)
+            let session = try repository.load(now: 100)
+            let directory = root.appendingPathComponent(ManagedHistoryInventory.directoryName)
+            let unknown = directory.appendingPathComponent("unknown.json")
+            let data = Data("unknown".utf8)
+            try BackupFile.publish(data, to: unknown)
+            #expect(throws: BackupFileError.self) {
+                try repository.completeManagedHistoryRegistration(now: 101, matching: session)
+            }
+            #expect(try BackupFile.load(unknown) == data)
+            #expect(try ManagedHistoryRegistryFile.load(in: root).entries.isEmpty)
+        }
+    }
+
+    @Test func `registration marker without published backup clears without creating a file`() throws {
+        try fixture { root, repository in
+            try ManagedHistoryBackupWriter.initializeEmpty(in: root)
+            let current = try repository.load(now: 100)
+            let registryURL = root.appendingPathComponent(ManagedHistoryRegistryFile.filename)
+            let original = try BackupFile.load(registryURL)
+            let registry = try ManagedHistoryRegistryFile.load(in: root)
+            let inventory = try ManagedHistoryInventoryReader.inspect(applicationDirectory: root, registry: registry)
+            let identity = try #require(inventory.directoryIdentity)
+            let intent = ManagedHistoryRegistration(
+                id: UUID(), epoch: current.version.epoch, revision: current.version.revision,
+                originalRegistry: original, directory: identity
+            )
+            _ = try intent.publish(in: root)
+            #expect(try repository.previewManagedHistory(now: 101, matching: current).state == .inconsistent)
+            try repository.completeManagedHistoryRegistration(now: 102, matching: current)
+            #expect(try !ManagedHistoryRegistration.pending(in: root))
+            #expect(try BackupFile.load(registryURL) == original)
+            #expect(try ManagedHistoryInventoryReader.inspect(applicationDirectory: root, registry: registry)
+                == inventory)
+        }
+    }
+
+    @Test func `registered file with remaining producer marker is verified without duplicate entry`() throws {
+        try fixture { root, repository in
+            try ManagedHistoryBackupWriter.initializeEmpty(in: root)
+            let current = try repository.load(now: 100)
+            let registryURL = root.appendingPathComponent(ManagedHistoryRegistryFile.filename)
+            let original = try BackupFile.load(registryURL)
+            let registry = try ManagedHistoryRegistryFile.load(in: root)
+            let inventory = try ManagedHistoryInventoryReader.inspect(applicationDirectory: root, registry: registry)
+            let identity = try #require(inventory.directoryIdentity)
+            let entry = try repository.writeManagedBackup(now: 101, matching: current)
+            let intent = ManagedHistoryRegistration(
+                id: entry.id, epoch: current.version.epoch, revision: current.version.revision,
+                originalRegistry: original, directory: identity
+            )
+            _ = try intent.publish(in: root)
+            let registered = try BackupFile.load(registryURL)
+            try repository.completeManagedHistoryRegistration(now: 102, matching: current)
+            #expect(try BackupFile.load(registryURL) == registered)
+            #expect(try !ManagedHistoryRegistration.pending(in: root))
+        }
+    }
+
+    @Test func `marked backup with changed bytes refuses registration and retains marker`() throws {
+        try fixture { root, repository in
+            try ManagedHistoryBackupWriter.initializeEmpty(in: root)
+            let session = try repository.load(now: 100)
+            let bytes = try repository.makeBackup(now: 100, matching: session)
+            #expect(throws: ManagedHistoryPersistenceError.verificationFailed) {
+                try ManagedHistoryBackupWriter.publish(bytes, epoch: session.version.epoch, in: root) {
+                    throw ManagedHistoryPersistenceError.verificationFailed
+                }
+            }
+            let marker = root.appendingPathComponent(ManagedHistoryRegistration.filename)
+            let markerBytes = try BackupFile.load(marker)
+            let registry = try ManagedHistoryRegistryFile.load(in: root)
+            let inventory = try ManagedHistoryInventoryReader.inspect(applicationDirectory: root, registry: registry)
+            let item = try #require(inventory.items.first)
+            let file = root.appendingPathComponent(ManagedHistoryInventory.directoryName)
+                .appendingPathComponent(item.name)
+            var corrupt = bytes
+            corrupt.append(0x20)
+            #expect(try JournalV2Backup.inspect(corrupt, now: 101).version == session.version)
+            try BackupFile.replaceMetadata(corrupt, at: file, matching: bytes, maxBytes: JournalV2Backup.maxBytes)
+            #expect(throws: ManagedHistoryPersistenceError.verificationFailed) {
+                try repository.completeManagedHistoryRegistration(now: 101, matching: session)
+            }
+            #expect(try BackupFile.load(marker) == markerBytes)
+            #expect(try BackupFile.load(file) == corrupt)
+            #expect(try ManagedHistoryRegistryFile.load(in: root) == registry)
+        }
+    }
+
     @Test func `interrupted registration preserves unregistered backup and stops further publication`() throws {
         try fixture { root, repository in
             try ManagedHistoryBackupWriter.initializeEmpty(in: root)

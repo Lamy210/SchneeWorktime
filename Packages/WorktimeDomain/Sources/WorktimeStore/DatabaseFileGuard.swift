@@ -27,6 +27,9 @@ enum DatabaseFileGuard {
             return false
         }
         guard createIfMissing else { throw DatabaseFileError.system(ENOENT) }
+        guard try !ManagedHistoryStartupFence.hasPriorHistoryArtifacts(for: url) else {
+            throw DatabaseFileError.unsafeFile
+        }
         let fd = open(url.path, O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
         guard fd >= 0 else { throw DatabaseFileError.system(errno) }
         defer { close(fd) }

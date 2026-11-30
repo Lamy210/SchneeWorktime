@@ -28,6 +28,8 @@ jobs:
           persist-credentials: false
       - name: Run Worktime Domain tests
         shell: bash
+        env:
+          WORKTIME_BENCHMARK: "1"
         run: |
           set -euo pipefail
           swift --version

@@ -254,7 +254,9 @@ public extension JournalV2Repository {
 
     /// Logical deletion only. Does not claim physical erasure or delete owned backups.
     func commitReset(_ preview: JournalV2ResetPreview, now: Int64) throws -> JournalV2Session {
-        guard try !ManagedHistoryStartupFence.hasPending(in: databaseURL.deletingLastPathComponent()) else {
+        guard try !ManagedHistoryStartupFence.hasPending(in: databaseURL.deletingLastPathComponent()),
+              try !ManagedHistoryRegistration.pending(in: databaseURL.deletingLastPathComponent())
+        else {
             throw ManagedHistoryPersistenceError.pendingIntent
         }
         _ = try revalidate(preview.session, now: now)
@@ -333,6 +335,9 @@ public extension JournalV2Repository {
         _ proposal: JournalV2RollbackProposal, preserveCurrentAt destination: URL, now: Int64
     ) throws -> JournalV2Session {
         let current = try revalidate(proposal.session, now: now)
+        guard try !ManagedHistoryRegistration.pending(in: databaseURL.deletingLastPathComponent()) else {
+            throw ManagedHistoryPersistenceError.pendingIntent
+        }
         try Self.verifyRollbackCandidate(proposal.candidate, against: current)
 
         let sourceDirectory = databaseURL.deletingLastPathComponent().pathComponents
@@ -410,6 +415,14 @@ package extension JournalV2Repository {
         guard scope.state == .incompleteSetup else { throw ManagedHistoryPersistenceError.incompleteInventory }
         try ManagedHistoryBackupWriter.completeEmptySetup(in: databaseURL.deletingLastPathComponent())
         _ = try revalidate(session, now: now)
+    }
+
+    func completeManagedHistoryRegistration(now: Int64, matching session: JournalV2Session) throws {
+        let current = try revalidate(session, now: now)
+        try ManagedHistoryRegistration.finish(
+            in: databaseURL.deletingLastPathComponent(), current: current.source, now: now
+        )
+        _ = try revalidate(current, now: now)
     }
 
     func createManagedHistoryBackup(now: Int64, matching session: JournalV2Session) throws {

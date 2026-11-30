@@ -49,33 +49,39 @@
             maintenanceInProgress = true
             reminderStateUntrusted = true
             Task {
-                let outcome = await ManagedErasureMaintenance.execute(
-                    cancelNotifications: {
-                        try await coordinator.reconcile(latest: { nil }, now: { try Self.sample().wall })
-                    }, commit: {
-                        guard maintenanceInProgress, sessionLock != nil, !ready, controller == nil,
-                              schemaTwoWorkSession == nil, !schemaTwoWorkBusy, !choosingBackupDestination,
-                              !reminderRunning, !requestingReminderPermission,
-                              schemaTwoInspection?.version == snapshot.version
-                        else { throw JournalV2ReadOnlyActivationError.staleSnapshot }
-                        try snapshot.commitReservedExit(
-                            url: databaseURL(), now: Self.sample().wall, consent: true, notificationsSettled: true
-                        )
-                    }, reload: {
-                        maintenanceInProgress = false
-                        open(create: false)
-                    }
-                )
-                switch outcome {
-                case .committed:
-                    schemaTwoWorkNotice = schemaTwoInspection?.activeDay == nil && schemaTwoInspection != nil
-                        ? "未確認区間と退勤を保存しました。未確認時間は実働として確定していません。"
-                        : "保存後の確認ができません。再操作せず再読込してください。"
-                case .notificationNotSettled, .notificationFailed:
-                    schemaTwoWorkNotice = "通知停止を確認できないため、退勤を保存していません。"
-                case .commitUncertain:
-                    schemaTwoWorkNotice = "保存結果を確認できません。再操作せず再読込してください。"
+                await finishReservedExit(snapshot, coordinator: coordinator)
+            }
+        }
+
+        private func finishReservedExit(
+            _ snapshot: JournalV2ReadOnlyInspection, coordinator: DesktopReminderCoordinator
+        ) async {
+            let outcome = await ManagedErasureMaintenance.execute(
+                cancelNotifications: {
+                    try await coordinator.reconcile(latest: { nil }, now: { try Self.sample().wall })
+                }, commit: {
+                    guard maintenanceInProgress, sessionLock != nil, !ready, controller == nil,
+                          schemaTwoWorkSession == nil, !schemaTwoWorkBusy, !choosingBackupDestination,
+                          !reminderRunning, !requestingReminderPermission,
+                          schemaTwoInspection?.version == snapshot.version
+                    else { throw JournalV2ReadOnlyActivationError.staleSnapshot }
+                    try snapshot.commitReservedExit(
+                        url: databaseURL(), now: Self.sample().wall, consent: true, notificationsSettled: true
+                    )
+                }, reload: {
+                    maintenanceInProgress = false
+                    open(create: false)
                 }
+            )
+            switch outcome {
+            case .committed:
+                schemaTwoWorkNotice = schemaTwoInspection?.activeDay == nil && schemaTwoInspection != nil
+                    ? "未確認区間と退勤を保存しました。未確認時間は実働として確定していません。"
+                    : "保存後の確認ができません。再操作せず再読込してください。"
+            case .notificationNotSettled, .notificationFailed:
+                schemaTwoWorkNotice = "通知停止を確認できないため、退勤を保存していません。"
+            case .commitUncertain:
+                schemaTwoWorkNotice = "保存結果を確認できません。再操作せず再読込してください。"
             }
         }
     }

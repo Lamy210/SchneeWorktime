@@ -29,10 +29,14 @@
                   schemaTwoInspection == nil, !schemaTwoWorkBusy, !maintenanceInProgress
             else { return }
             do {
-                let result = try JournalV2IsolatedRecovery.create(
-                    archive: archive, liveDatabase: databaseURL(), in: directory, now: Self.sample().wall
-                )
-                backupNotice = "隔離候補：\(result.databaseURL.path)。現在DBは未変更です。自動採用しません。"
+                let source = try databaseURL()
+                let now = try Self.sample().wall
+                runUnavailableMaintenance(failure: "候補生成を確認できません。部分候補と原本を保全してください。") {
+                    let result = try JournalV2IsolatedRecovery.create(
+                        archive: archive, liveDatabase: source, in: directory, now: now
+                    )
+                    return "隔離候補：\(result.databaseURL.path)。現在DBは未変更です。自動採用しません。"
+                }
             } catch {
                 backupNotice = "候補生成を確認できません。原本を変更せず、部分候補・保存先・空き容量を確認してください。"
             }

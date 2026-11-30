@@ -96,6 +96,48 @@ struct DesktopStorageLaunchGuardTests {
         }
     }
 
+    @Test(arguments: [
+        "managed-history-registry-v1.json", "managed-history-v1",
+        "managed-history-registration-v1.json", "worktime.sqlite-wal",
+        "worktime.sqlite-journal", "worktime.sqlite-shm"
+    ])
+    func `missing database with history artifacts cannot be initialized`(name: String) throws {
+        try fixture { url in
+            let artifact = url.deletingLastPathComponent().appendingPathComponent(name)
+            let bytes = Data("remaining data".utf8)
+            try bytes.write(to: artifact)
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: artifact.path)
+            for create in [false, true] {
+                #expect(throws: DesktopStorageLaunchError.missingDatabaseWithHistoryArtifacts) {
+                    try DesktopStorageLaunchGuard.decide(
+                        url: url, createIfMissing: create, allowLegacyDevelopment: false
+                    )
+                }
+            }
+            #expect(throws: DatabaseFileError.unsafeFile) {
+                try JournalV2Repository(url: url, createIfMissing: true, requireNew: true)
+            }
+            #expect(!FileManager.default.fileExists(atPath: url.path))
+            #expect(try Data(contentsOf: artifact) == bytes)
+        }
+    }
+
+    @Test func `missing database with dangling registry link cannot be initialized`() throws {
+        try fixture { url in
+            let root = url.deletingLastPathComponent()
+            let registry = root.appendingPathComponent("managed-history-registry-v1.json")
+            try FileManager.default.createSymbolicLink(
+                at: registry, withDestinationURL: root.appendingPathComponent("absent.json")
+            )
+            #expect(throws: DesktopStorageLaunchError.missingDatabaseWithHistoryArtifacts) {
+                try DesktopStorageLaunchGuard.decide(
+                    url: url, createIfMissing: true, allowLegacyDevelopment: false
+                )
+            }
+            #expect(!FileManager.default.fileExists(atPath: url.path))
+        }
+    }
+
     @Test func `dangling intent symlink blocks launch without following target`() throws {
         try fixture { url in
             let root = url.deletingLastPathComponent()
