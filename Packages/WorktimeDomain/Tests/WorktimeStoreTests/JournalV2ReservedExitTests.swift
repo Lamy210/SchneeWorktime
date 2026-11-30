@@ -38,7 +38,8 @@ struct JournalV2ReservedExitTests {
         #expect(unobserved.reservedExitStart == 100)
         let checkpoint = ObservationCheckpoint(version: version, dayID: id, observedAt: 110)
         let state = JournalV2LiveState(version: version, rows: [], catalog: catalog, checkpoint: checkpoint)
-        let reserve = JournalCapacity(revision: 99_999, limit: 100000, remainingBytes: JournalRowCodec.maxRowBytes)
+        let limit = Int64(JournalRowCodec.maxRows)
+        let reserve = JournalCapacity(revision: limit - 1, limit: limit, remainingBytes: JournalRowCodec.maxRowBytes)
         let wrong = JournalEvent(action: .unobservedClockOut(dayID: id, start: 120, end: 130), now: 130)
         #expect(throws: CatalogPersistenceError.reservedExitCapacity) {
             try state.validateReservedExit(wrong, observedAt: nil, capacity: reserve)
