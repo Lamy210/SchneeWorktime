@@ -326,7 +326,8 @@ private extension JournalV2LiveStore {
             throw JournalMigrationError.rowLimit
         }
         let capacity = JournalCapacity(
-            revision: current.version.revision, limit: Int64(JournalRowCodec.maxRows)
+            revision: current.version.revision, limit: Int64(JournalRowCodec.maxRows),
+            remainingBytes: JournalRowCodec.maxTotalBytes - current.rows.reduce(0) { $0 + $1.payload.count }
         )
         if case let .command(command, _) = event.action, command.opensWorkday, !capacity.canOpenWorkday {
             throw CatalogPersistenceError.insufficientStartCapacity
@@ -338,6 +339,10 @@ private extension JournalV2LiveStore {
             event, rows: current.rows, catalog: current.catalog,
             expected: current.version, now: now
         )
+        guard capacity.permitsPayload(
+            event.action, bytes: result.row.payload.count, active: current.catalog.activeID != nil
+        )
+        else { throw CatalogPersistenceError.reservedExitCapacity }
         try statement(db, "INSERT INTO journal_event VALUES (?, ?)") { stmt in
             try check(sqlite3_bind_int64(stmt, 1, result.row.sequence))
             try bind(result.row.payload, at: 2, in: stmt)

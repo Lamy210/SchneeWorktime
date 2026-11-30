@@ -145,6 +145,7 @@
                     PreservationBackupView(model: model)
                     ManagedErasureRecoveryView(model: model)
                     ManagedErasureAbandonmentView(model: model)
+                    SchemaTwoIsolatedRecoveryView(model: model)
                 }
                 Button("既存データを再読込") { model.open(create: false) }
                     .disabled(model.choosingBackupDestination)

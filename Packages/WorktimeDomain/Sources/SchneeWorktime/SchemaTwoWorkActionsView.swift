@@ -33,6 +33,7 @@
                     .font(.caption)
                     .foregroundStyle(.orange)
                 statusSummary
+                capacityWarning
                 if let expected = model.schemaTwoActionContext {
                     actions(expected)
                 }
@@ -51,6 +52,10 @@
                 }
                 restBoundaryControls
                 clockBoundaryControls
+                if let glance = model.schemaTwoWorkGlance, glance.day.state != .ended {
+                    SchemaTwoFutureRestView(model: model, day: glance.day)
+                    DepartureScenarioView(glance: glance)
+                }
                 SchemaTwoDesiredDepartureView(model: model)
                 SchemaTwoHistoricalReviewView(model: model)
                 SchemaTwoReminderSettingsView(model: model)
@@ -109,6 +114,12 @@
                 Text("実働：\(duration(glance.snapshot.bounds.lower ... glance.snapshot.bounds.upper))")
                     .font(.caption)
                 ReferenceStatusView(glance: glance)
+                DesiredDepartureStatusView(glance: glance)
+                BreakRecordAdvisoryView(glance: glance)
+                DepartureCountdownView(
+                    countdown: DepartureCountdown(goal: glance.forecast.goal, observedAt: glance.observedAt)
+                )
+                Text("残り予定休憩：\(DepartureCountdown.duration(glance.snapshot.remainingRest))").font(.caption)
                 if glance.snapshot.bounds.lower != glance.snapshot.bounds.upper {
                     Text("未観測時間があります。実働は範囲で表示し、勤務したと断定しません。")
                         .font(.caption)
@@ -125,21 +136,19 @@
                 switch day.state {
                 case .working:
                     Button("休憩開始") { prepare(.startBreak, context: expected) }
-                        .disabled(!expected.canAppend)
+                        .disabled(!expected.canAppend || model.schemaTwoWorkSession?.journalCapacity.isExitReserve == true)
                     Button("退勤") { prepare(.clockOut, context: expected) }
                         .disabled(!expected.canAppend)
                 case .onBreak:
                     Button("休憩終了") { prepare(.endBreak, context: expected) }
-                        .disabled(!expected.canAppend)
+                        .disabled(!expected.canAppend || model.schemaTwoWorkSession?.journalCapacity.isExitReserve == true)
                     Button("休憩を終了して退勤") { prepare(.clockOut, context: expected) }
                         .disabled(!expected.canAppend)
                 case .ended:
                     EmptyView()
                 }
             } else {
-                Text("目標：\(targetMinutes)分／標準休憩：\(restMinutes)分")
-                    .font(.caption)
-                ReferenceSettingsView()
+                nextDaySettings
                     .disabled(pending != nil)
                 Text("参考終業の設定は次の勤務開始時に固定されます。")
                     .font(.caption)
@@ -147,6 +156,33 @@
                 Button("勤務開始") { prepare(.clockIn, context: expected) }
                     .disabled(!expected.canOpenWorkday || !validProfile)
                 SchemaTwoRetrospectiveStartView(model: model, targetMinutes: targetMinutes, restMinutes: restMinutes)
+            }
+        }
+
+        private var nextDaySettings: some View {
+            DisclosureGroup("次の勤務日の設定") {
+                if validProfile {
+                    Stepper("実働目標：\(targetMinutes)分", value: $targetMinutes,
+                            in: NextDaySettings.targetRange, step: 5)
+                    Stepper("標準休憩：\(restMinutes)分", value: $restMinutes,
+                            in: NextDaySettings.restRange, step: 5)
+                } else {
+                    Text("設定値が無効です。既定値に戻してください。").font(.caption)
+                }
+                ReferenceSettingsView()
+                Button("既定値に戻す") {
+                    targetMinutes = 420
+                    restMinutes = 60
+                }
+            }
+        }
+
+        @ViewBuilder
+        private var capacityWarning: some View {
+            if let capacity = model.schemaTwoWorkSession?.journalCapacity, capacity.shouldWarn {
+                Text("Journal残り：\(capacity.remainingEvents)件／\(capacity.remainingBytes ?? 0) bytes")
+                    .font(.caption).foregroundStyle(.orange)
+                Text("履歴を保全してください。退勤用の予約枠では一部操作を制限します。").font(.caption)
             }
         }
 

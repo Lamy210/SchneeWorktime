@@ -11,7 +11,10 @@ public struct JournalV2Session {
 
     /// schema-2 has a 100,000-row journal budget, distinct from the schema-1 limit.
     public var journalCapacity: JournalCapacity {
-        JournalCapacity(revision: version.revision, limit: Int64(JournalRowCodec.maxRows))
+        JournalCapacity(
+            revision: version.revision, limit: Int64(JournalRowCodec.maxRows),
+            remainingBytes: JournalRowCodec.maxTotalBytes - source.rows.reduce(0) { $0 + $1.payload.count }
+        )
     }
 
     fileprivate let source: JournalV2LiveState

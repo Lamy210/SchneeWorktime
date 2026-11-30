@@ -41,7 +41,8 @@ public extension JournalV2WorktimeController {
             version: session.version, day: session.catalog.days.last,
             checkpoint: session.checkpoint,
             canOpenWorkday: session.journalCapacity.canOpenWorkday,
-            canAppend: session.journalCapacity.remainingEvents > 0
+            canAppend: session.journalCapacity.remainingEvents > 0 &&
+                (session.journalCapacity.remainingBytes ?? 1) > 0
         )
     }
 
