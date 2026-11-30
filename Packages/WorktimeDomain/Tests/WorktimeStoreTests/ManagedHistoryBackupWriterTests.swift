@@ -245,9 +245,11 @@ struct ManagedHistoryBackupWriterTests {
             let item = try #require(inventory.items.first)
             let file = root.appendingPathComponent(ManagedHistoryInventory.directoryName)
                 .appendingPathComponent(item.name)
-            let corrupt = Data("invalid".utf8)
+            var corrupt = bytes
+            corrupt.append(0x20)
+            #expect(try JournalV2Backup.inspect(corrupt, now: 101).version == session.version)
             try BackupFile.replaceMetadata(corrupt, at: file, matching: bytes, maxBytes: JournalV2Backup.maxBytes)
-            #expect(throws: JournalV2BackupError.invalidArchive) {
+            #expect(throws: ManagedHistoryPersistenceError.verificationFailed) {
                 try repository.completeManagedHistoryRegistration(now: 101, matching: session)
             }
             #expect(try BackupFile.load(marker) == markerBytes)

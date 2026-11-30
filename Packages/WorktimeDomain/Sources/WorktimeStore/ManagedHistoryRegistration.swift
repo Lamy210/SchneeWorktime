@@ -18,7 +18,9 @@ struct ManagedHistoryRegistration: Codable, Equatable {
     let originalRegistry: Data
     let directory: ManagedHistoryFileIdentity
 
-    var name: String { "backup-\(id.uuidString).json" }
+    var name: String {
+        "backup-\(id.uuidString).json"
+    }
 
     static func pending(in root: URL) throws -> Bool {
         var info = stat()
@@ -54,7 +56,7 @@ struct ManagedHistoryRegistration: Codable, Equatable {
         if let item = inventory.items.first(where: { $0.name == intent.name }) {
             try finishFile(
                 intent, item: item, current: current, now: now, root: root,
-                registry: RegistryState(original: original, actual: actual, bytes: actualBytes)
+                registry: RegistryState(original: original, actual: actual, bytes: actualBytes, marker: bytes)
             )
         } else {
             // Publication never occurred. No file is created or adopted here.
@@ -73,6 +75,7 @@ struct ManagedHistoryRegistration: Codable, Equatable {
         let original: ManagedHistoryRegistry
         let actual: ManagedHistoryRegistry
         let bytes: Data
+        let marker: Data
     }
 
     private static func finishFile(
@@ -86,6 +89,11 @@ struct ManagedHistoryRegistration: Codable, Equatable {
         guard backup.version.epoch == intent.epoch, backup.version.revision == intent.revision,
               current.rows.prefix(backup.rows.count).elementsEqual(backup.rows)
         else { throw ManagedHistoryPersistenceError.verificationFailed }
+        let canonical = try JournalV2Backup.encode(
+            JournalV2LiveState(version: backup.version, rows: backup.rows, catalog: backup.catalog, checkpoint: nil),
+            now: now
+        )
+        guard canonical == payload else { throw ManagedHistoryPersistenceError.verificationFailed }
         let entry = try ManagedHistoryBackupWriter.verifiedEntry(
             file: file, id: intent.id, epoch: intent.epoch, data: payload
         )
@@ -94,6 +102,9 @@ struct ManagedHistoryRegistration: Codable, Equatable {
         guard verified.isComplete, let identity = verified.directoryIdentity,
               identity.device == intent.directory.device, identity.inode == intent.directory.inode
         else { throw ManagedHistoryPersistenceError.incompleteInventory }
+        guard try !ManagedHistoryStartupFence.hasPending(in: root),
+              try BackupFile.load(root.appendingPathComponent(filename), maxBytes: maxBytes) == registry.marker
+        else { throw ManagedHistoryPersistenceError.verificationFailed }
         if registry.bytes == intent.originalRegistry, item.status == .unregistered {
             let encoded = try JSONEncoder().encode(next)
             try BackupFile.replaceMetadata(
