@@ -72,6 +72,7 @@ enum JournalClassification: String, Codable, Equatable {
 enum JournalAction: Codable, Equatable {
     case command(JournalCommand, at: Int64)
     case observation(dayID: UUID, start: Int64, end: Int64)
+    case unobservedClockOut(dayID: UUID, start: Int64, end: Int64)
     case futureRest(dayID: UUID, remainingSeconds: Int64?)
     case desiredDeparture(dayID: UUID, candidate: Int64?, warningAcknowledged: Bool)
     case review(dayID: UUID, start: Int64, end: Int64, classification: JournalClassification)
@@ -95,6 +96,19 @@ struct JournalEvent: Codable, Equatable {
         case let .observation(dayID, start, end):
             try catalog.recordObservation(dayID: dayID, gap: .init(start: start, end: end),
                                           now: now, expected: catalog.reviewVersion)
+        case let .unobservedClockOut(dayID, start, end):
+            guard let day = catalog.days.last, day.id == dayID, day.state == .working,
+                  let interval = day.intervals.last, start >= interval.start, start < end, end <= now
+            else { throw WorkdayError.invalidEventTime }
+            // Apply on a copy: invalid closure must not leak an observation-only mutation.
+            var proposed = catalog
+            try proposed.recordObservation(
+                dayID: dayID, gap: .init(start: start, end: end), now: now, expected: proposed.reviewVersion
+            )
+            try proposed.apply(
+                .clockOut(confirmBreak: false), at: end, now: now, expectedRevision: proposed.revision
+            )
+            catalog = proposed
         case let .desiredDeparture(dayID, candidate, warningAcknowledged):
             try catalog.setDesiredDeparture(
                 dayID: dayID, candidate: candidate, warningAcknowledged: warningAcknowledged,
@@ -134,6 +148,10 @@ struct CatalogJournal: Codable, Equatable {
         guard events.count <= Self.maxEvents else { throw CatalogPersistenceError.eventLimit }
         var catalog = WorkdayCatalog()
         for event in events {
+            // The reserved exit is exclusively a schema-2 row, never legacy journal data.
+            if case .unobservedClockOut = event.action {
+                throw CatalogPersistenceError.invalidJournal
+            }
             guard event.now <= now else { throw CatalogPersistenceError.futureEvent }
             let version = catalog.reviewVersion
             try event.apply(to: &catalog)

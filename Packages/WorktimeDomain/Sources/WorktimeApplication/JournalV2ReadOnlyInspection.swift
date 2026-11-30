@@ -46,6 +46,21 @@ public struct JournalV2ReadOnlyInspection {
         )
     }
 
+    /// Fixed end time from the displayed read-only snapshot. No automatic clock-out.
+    package var reservedExitStart: Int64? {
+        guard let start = source.reservedExitStart, start < loadedAt else { return nil }
+        return start
+    }
+
+    package func commitReservedExit(url: URL, now: Int64, consent: Bool, notificationsSettled: Bool) throws {
+        guard consent, notificationsSettled, reservedExitStart != nil, now >= loadedAt,
+              try !ManagedHistoryStartupFence.hasPending(in: url.deletingLastPathComponent())
+        else { throw JournalV2ReadOnlyActivationError.staleSnapshot }
+        try validateCurrent(url: url, now: now)
+        let repository = try JournalV2Repository(url: url)
+        _ = try repository.closeUnobservedWorkday(at: loadedAt, now: now, matching: source)
+    }
+
     /// Validate every persisted event and the checkpoint before enabling a
     /// new writable controller. No recovery or DB mutation occurs here.
     public func validateCurrent(url: URL, now: Int64) throws {

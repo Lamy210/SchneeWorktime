@@ -98,15 +98,37 @@ struct JournalV2BenchmarkTests {
             }
             let preserved = try repository.load(now: now + 10)
             #expect(JournalV2Repository.sameCommittedState(session, preserved))
-            // Store-level synthetic command only. This does not assert controller gap recovery.
-            let ended = try repository.apply(
-                .clockOut(confirmBreak: false), at: now + 10, now: now + 10, matching: session
+            // A checkpoint-only update must invalidate an older confirmation.
+            let checked = try repository.saveObservationCheckpoint(
+                dayID: id, observedAt: now + 1, now: now + 1, matching: session
             )
-            #expect(ended.catalog.activeID == nil)
-            #expect(ended.version.revision == 1024)
-            let remaining = try #require(ended.journalCapacity.remainingBytes)
-            #expect(remaining < JournalRowCodec.maxRowBytes)
+            #expect(throws: JournalMigrationError.verificationFailed) {
+                try repository.closeUnobservedWorkday(at: now + 10, now: now + 10, matching: session)
+            }
+            #expect(try JournalV2Repository.sameCommittedState(checked, repository.load(now: now + 10)))
+            try verifyReservedExit(repository, session: checked, dayID: id, now: now)
         }
+    }
+
+    private func verifyReservedExit(
+        _ repository: JournalV2Repository, session: JournalV2Session, dayID: UUID, now: Int64
+    ) throws {
+        // The only reserved row must preserve the unknown interval AND the clock-out.
+        let ended = try repository.closeUnobservedWorkday(at: now + 10, now: now + 10, matching: session)
+        #expect(ended.catalog.activeID == nil)
+        #expect(ended.version.revision == 1024)
+        #expect(ended.checkpoint == nil)
+        #expect(ended.catalog.observations[dayID] == [ObservationGap(start: now + 1, end: now + 10)])
+        let snapshot = try ended.catalog.snapshot(dayID: dayID, now: now + 10)
+        #expect(snapshot.bounds.lower == 1)
+        #expect(snapshot.bounds.upper == 10)
+        let backup = try repository.makeBackup(now: now + 10, matching: ended)
+        #expect(try JournalV2Backup.inspect(backup, now: now + 10).catalog == ended.catalog)
+        #expect(throws: CatalogPersistenceError.reservedExitCapacity) {
+            try repository.closeUnobservedWorkday(at: now + 11, now: now + 11, matching: ended)
+        }
+        let remaining = try #require(ended.journalCapacity.remainingBytes)
+        #expect(remaining < JournalRowCodec.maxRowBytes)
     }
 
     @Test(.enabled(if: ProcessInfo.processInfo.environment["WORKTIME_BENCHMARK"] == "1"))

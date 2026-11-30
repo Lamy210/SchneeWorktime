@@ -1,6 +1,13 @@
 name: Worktime Release Candidate
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'Packages/WorktimeDomain/**'
+      - 'scripts/release/*worktime*.py'
+      - '.github/workflows/worktime-release-candidate.yml'
   workflow_dispatch:
     inputs:
       version:
@@ -25,15 +32,19 @@ jobs:
 
       - name: Test and build
         shell: bash
+        env:
+          WORKTIME_BENCHMARK: "1"
+          WORKTIME_CAPACITY_STRESS: "1"
         run: |
           set -euo pipefail
+          python3 -m unittest discover -s scripts/release -p test_build_worktime_candidate.py -v
           swift test --package-path Packages/WorktimeDomain
           swift build --package-path Packages/WorktimeDomain -c release --product SchneeWorktime
 
       - name: Package and verify candidate
         shell: bash
         env:
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ inputs.version || '1.0.0' }}
         run: |
           set -euo pipefail
           bin_dir="$(swift build --package-path Packages/WorktimeDomain -c release --show-bin-path)"
@@ -42,6 +53,9 @@ jobs:
             --output "${RUNNER_TEMP}/worktime-candidate" \
             --version "$VERSION" --source-sha "$(git rev-parse HEAD)"
           (cd "${RUNNER_TEMP}/worktime-candidate" && shasum -a 256 -c SHA256SUMS)
+          python3 scripts/release/verify_worktime_candidate.py \
+            --directory "${RUNNER_TEMP}/worktime-candidate" \
+            --version "$VERSION" --source-sha "$(git rev-parse HEAD)"
 
       - name: Upload verified candidate
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

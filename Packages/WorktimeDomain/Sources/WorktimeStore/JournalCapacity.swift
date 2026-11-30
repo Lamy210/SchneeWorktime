@@ -38,7 +38,7 @@ extension JournalCapacity {
         let reserve = switch action {
         case let .command(command, _) where command.opensWorkday:
             2
-        case .command(.clockOut, at: _):
+        case .command(.clockOut, at: _), .unobservedClockOut:
             0
         case .observation:
             active ? 1 : 0
@@ -50,7 +50,7 @@ extension JournalCapacity {
 
     func allowsActiveMutation(_ action: JournalAction) -> Bool {
         switch action {
-        case .command(.clockOut, at: _):
+        case .command(.clockOut, at: _), .unobservedClockOut:
             remainingEvents > 0
         case .observation:
             remainingEvents > 1

@@ -322,6 +322,7 @@ private extension JournalV2LiveStore {
         if current.catalog.activeID != nil, !capacity.allowsActiveMutation(event.action) {
             throw CatalogPersistenceError.reservedExitCapacity
         }
+        try current.validateReservedExit(event, observedAt: observedAt, capacity: capacity)
         let result = try JournalStagingAppendValidation.validate(
             event, rows: current.rows, catalog: current.catalog,
             expected: current.version, now: now
