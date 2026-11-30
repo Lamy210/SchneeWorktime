@@ -2,19 +2,6 @@ import CSQLite
 import Foundation
 import WorktimeDomain
 
-/// Fresh-install schema-2 state. This is not an adapter for existing schema-1 files.
-struct JournalV2LiveState {
-    let version: StoreVersion
-    let rows: [JournalEventRow]
-    let catalog: WorkdayCatalog
-    /// Absence of a marker is unknown observation status, never proof of worked time.
-    let checkpoint: ObservationCheckpoint?
-}
-
-enum JournalV2LiveWriteError: Error, Equatable {
-    case committedButUnverified(StoreVersion)
-}
-
 /// A fresh-only schema-2 journal core. Application cutover and crash recovery are separate P0 work.
 /// A caller must own the directory/session lock; no automatic schema migration or deletion occurs.
 struct JournalV2LiveStore {
@@ -326,7 +313,8 @@ private extension JournalV2LiveStore {
             throw JournalMigrationError.rowLimit
         }
         let capacity = JournalCapacity(
-            revision: current.version.revision, limit: Int64(JournalRowCodec.maxRows)
+            revision: current.version.revision, limit: Int64(JournalRowCodec.maxRows),
+            remainingBytes: JournalRowCodec.maxTotalBytes - current.rows.reduce(0) { $0 + $1.payload.count }
         )
         if case let .command(command, _) = event.action, command.opensWorkday, !capacity.canOpenWorkday {
             throw CatalogPersistenceError.insufficientStartCapacity
@@ -338,6 +326,10 @@ private extension JournalV2LiveStore {
             event, rows: current.rows, catalog: current.catalog,
             expected: current.version, now: now
         )
+        guard capacity.permitsPayload(
+            event.action, bytes: result.row.payload.count, active: current.catalog.activeID != nil
+        )
+        else { throw CatalogPersistenceError.reservedExitCapacity }
         try statement(db, "INSERT INTO journal_event VALUES (?, ?)") { stmt in
             try check(sqlite3_bind_int64(stmt, 1, result.row.sequence))
             try bind(result.row.payload, at: 2, in: stmt)

@@ -37,3 +37,11 @@ Activity Monitorまたは Instruments でCPU、メモリ、Energy Impact、Time 
 - 未確定: CPU/RSS/起動時間・電池の数値SLO。実機ベースライン後に決める。
 
 初期リリースの合否は性能測定だけでは決定しない。通知・復旧・操作・署名/配布候補の受入確認を別に行う。
+
+## schema-2専用測定（統合PR #173）
+
+`WORKTIME_BENCHMARK=1 swift test --package-path Packages/WorktimeDomain -c release --filter JournalV2BenchmarkTests`。10/100/500日を隔離候補から生成し、schema-2のread-only full replayとCheckpoint保存を各10回計測。fixture生成は測定外。通常CIでは10日fixtureとCheckpoint CASの整合性を確認する。測定値・実機SLOは未取得。旧CatalogBenchmarkTestsは比較用であり正式形式の証跡ではない。
+
+### 実payload上限付近の任意ストレス試験
+
+`WORKTIME_CAPACITY_STRESS=1 swift test --package-path Packages/WorktimeDomain -c release --filter JournalV2BenchmarkTests`。合成JSONの末尾空白を利用して1023行×64KiBの実SQLite候補を作成し、残り64KiBで観測を拒否して原本状態不変・退勤rowの保存を照合する。通常CIでは無効（メモリ/I/O負荷が大きい）。これはStore層の試験で、Controllerの繰り返しギャップ回復や実ディスク満杯の保証ではない。未実行。

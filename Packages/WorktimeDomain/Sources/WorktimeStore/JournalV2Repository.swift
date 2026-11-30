@@ -11,7 +11,10 @@ public struct JournalV2Session {
 
     /// schema-2 has a 100,000-row journal budget, distinct from the schema-1 limit.
     public var journalCapacity: JournalCapacity {
-        JournalCapacity(revision: version.revision, limit: Int64(JournalRowCodec.maxRows))
+        JournalCapacity(
+            revision: version.revision, limit: Int64(JournalRowCodec.maxRows),
+            remainingBytes: JournalRowCodec.maxTotalBytes - source.rows.reduce(0) { $0 + $1.payload.count }
+        )
     }
 
     fileprivate let source: JournalV2LiveState
@@ -378,6 +381,14 @@ package extension JournalV2Repository {
             throw ManagedHistoryPersistenceError.incompleteInventory
         }
         try ManagedHistoryBackupWriter.initializeEmpty(in: databaseURL.deletingLastPathComponent())
+        _ = try revalidate(session, now: now)
+    }
+
+    /// Explicit completion of an empty, interrupted managed namespace initialization.
+    func completeEmptyManagedHistorySetup(now: Int64, matching session: JournalV2Session) throws {
+        let scope = try previewManagedHistory(now: now, matching: session)
+        guard scope.state == .incompleteSetup else { throw ManagedHistoryPersistenceError.incompleteInventory }
+        try ManagedHistoryBackupWriter.completeEmptySetup(in: databaseURL.deletingLastPathComponent())
         _ = try revalidate(session, now: now)
     }
 

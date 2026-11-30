@@ -32,11 +32,11 @@
                     result(summary)
                 }
             }
-            .disabled(!model.ready || model.choosingBackupDestination)
+            .disabled(!available)
         }
 
         private func result(_ value: WorktimeSummary) -> some View {
-            let current = model.controller?.isCurrent(value) == true
+            let current = isCurrent(value)
             return VStack(alignment: .leading, spacing: 6) {
                 Text(periodLabel(value.period)).font(.headline)
                 Text("タイムゾーン：\(value.period.timeZoneID) · revision \(value.version.revision)")
@@ -69,23 +69,31 @@
         }
 
         private func export(_ value: WorktimeSummary) {
-            guard model.ready, model.sessionLock != nil, !model.choosingBackupDestination,
-                  model.reviewProposal == nil, model.controller?.isCurrent(value) == true
-            else { return }
+            guard available, model.reviewProposal == nil, isCurrent(value) else { return }
             model.choosingBackupDestination = true
             defer { model.choosingBackupDestination = false }
-            let initial = try? model.databaseURL().deletingLastPathComponent()
-            guard let directory = WorktimeExportFormat.csv.chooseDirectory(initialDirectory: initial) else { return }
-            guard model.ready, model.sessionLock != nil, model.reviewProposal == nil,
-                  let controller = model.controller
+            guard let directory = WorktimeExportFormat.csv.chooseDirectory(initialDirectory: nil) else { return }
+            guard model.sessionLock != nil, !model.maintenanceInProgress, !model.schemaTwoWorkBusy,
+                  model.reviewProposal == nil, isCurrent(value)
             else {
                 notice = "勤務記録が変わりました。CSVは保存していません。"
                 return
             }
             let name = "SchneeWorktime-summary-\(UUID().uuidString).csv"
             do {
-                try controller.writeSummaryCSV(value, to: directory.appendingPathComponent(name),
-                                               sample: DesktopModel.sample())
+                let root = try model.databaseURL().deletingLastPathComponent().resolvingSymlinksInPath()
+                guard !directory.resolvingSymlinksInPath().pathComponents.starts(with: root.pathComponents) else {
+                    throw WorktimeSummaryError.staleSummary
+                }
+                let destination = directory.appendingPathComponent(name)
+                let sample = try DesktopModel.sample()
+                if let current = model.schemaTwoWorkSession, !model.ready, model.controller == nil {
+                    try current.writeSummaryCSV(value, to: destination, sample: sample)
+                } else if let current = model.controller, model.ready, model.schemaTwoWorkSession == nil {
+                    try current.writeSummaryCSV(value, to: destination, sample: sample)
+                } else {
+                    throw WorktimeSummaryError.staleSummary
+                }
                 notice = "保存しました：\(name)"
             } catch {
                 notice = "集計または保存先を確認してください。既存ファイルは上書きしません。"
@@ -122,10 +130,26 @@
         private func read(
             _ period: WorktimeSummaryPeriod, sample: ClockSample, previous: WorktimeSummary? = nil
         ) throws -> WorktimeSummary {
-            guard model.ready, !model.choosingBackupDestination, let controller = model.controller else {
-                throw WorktimeSummaryError.staleSummary
+            guard available else { throw WorktimeSummaryError.staleSummary }
+            if let current = model.schemaTwoWorkSession, !model.ready, model.controller == nil {
+                return try current.summary(period: period, sample: sample, previous: previous)
             }
-            return try controller.summary(period: period, sample: sample, previous: previous)
+            if let current = model.controller, model.ready, model.schemaTwoWorkSession == nil {
+                return try current.summary(period: period, sample: sample, previous: previous)
+            }
+            throw WorktimeSummaryError.staleSummary
+        }
+
+        private var available: Bool {
+            model.sessionLock != nil && !model.maintenanceInProgress && !model.schemaTwoWorkBusy &&
+                !model.choosingBackupDestination && (model.ready || model.schemaTwoWorkSession != nil)
+        }
+
+        private func isCurrent(_ value: WorktimeSummary) -> Bool {
+            if let current = model.schemaTwoWorkSession, !model.ready, model.controller == nil {
+                return current.isCurrent(value)
+            }
+            return model.ready && model.controller?.isCurrent(value) == true
         }
 
         private func duration(_ range: ClosedRange<Int64>) -> String {

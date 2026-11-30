@@ -17,7 +17,7 @@ public extension JournalV2WorktimeController {
 }
 
 public enum JournalV2ManagedHistoryPreparation: Equatable, Sendable {
-    case initialize, backup
+    case initialize, completeEmptySetup, backup
 }
 
 public enum JournalV2ManagedHistoryPreparationError: Error, Equatable {
@@ -44,6 +44,11 @@ public extension JournalV2WorktimeController {
                 throw JournalV2ManagedHistoryPreparationError.unavailable
             }
             try repository.initializeManagedHistory(now: sample.wall, matching: session)
+        case .completeEmptySetup:
+            guard fresh.scope.state == .incompleteSetup else {
+                throw JournalV2ManagedHistoryPreparationError.unavailable
+            }
+            try repository.completeEmptyManagedHistorySetup(now: sample.wall, matching: session)
         case .backup:
             guard fresh.scope.state == .inventoried else {
                 throw JournalV2ManagedHistoryPreparationError.unavailable

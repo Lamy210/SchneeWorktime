@@ -33,9 +33,7 @@
                 Button("実行") { commitPreparation() }
                 Button("キャンセル", role: .cancel) { pending = nil }
             } message: {
-                Text(pending == .initialize
-                    ? "専用フォルダと空の台帳を新規作成します。既存データは変更しません。"
-                    : "勤務履歴の平文JSONを専用フォルダへ保存します。将来の全履歴消去の対象になります。")
+                Text(preparationMessage)
             }
             .onChange(of: model.schemaTwoActionContext) { _, _ in
                 if preview != nil {
@@ -44,6 +42,19 @@
                     confirming = false
                     notice = "勤務記録が更新されました。対象を再確認してください。"
                 }
+            }
+        }
+
+        private var preparationMessage: String {
+            switch pending {
+            case .initialize:
+                "専用フォルダと空の台帳を新規作成します。既存データは変更しません。"
+            case .completeEmptySetup:
+                "既存の専用フォルダが空で台帳がない場合のみ、初期化を完了します。ファイルは採用しません。"
+            case .backup:
+                "勤務履歴の平文JSONを専用フォルダへ保存します。将来の全履歴消去の対象になります。"
+            case nil:
+                "操作を再確認してください。"
             }
         }
 
@@ -77,6 +88,7 @@
                 Text("危険 \(scope.unsafeFiles)件／未登録 \(scope.unregisteredFiles)件")
                 if scope.state == .inconsistent {
                     Text("管理状態に不一致があります。消去を開始できません。").foregroundStyle(.orange)
+                    Text("未登録ファイルを削除・移動せず、保存フォルダ全体を保全してください。")
                 } else {
                     Text("登録済み対象との照合結果に不一致はありません。")
                 }
@@ -88,6 +100,10 @@
             if value.scope.state == .notInitialized {
                 Button("専用管理台帳を初期化") { request(.initialize) }
                     .disabled(!model.canPreviewSchemaTwoReset)
+            } else if value.scope.state == .incompleteSetup {
+                Button("空の専用フォルダの初期化を完了") { request(.completeEmptySetup) }
+                    .disabled(!model.canPreviewSchemaTwoReset)
+                Text("専用フォルダが空で台帳がない場合だけ実行できます。").font(.caption)
             } else if value.scope.state == .inventoried {
                 Button("管理バックアップを作成") { request(.backup) }
                     .disabled(!model.canPreviewSchemaTwoReset)

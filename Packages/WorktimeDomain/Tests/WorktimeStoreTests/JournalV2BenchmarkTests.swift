@@ -1,0 +1,141 @@
+import Foundation
+import Testing
+import WorktimeDomain
+@testable import WorktimeStore
+
+struct JournalV2BenchmarkTests {
+    private struct Archive: Encodable {
+        let format = "schneeworktime-journal"
+        let schemaVersion = 2
+        let sourceEpoch = UUID()
+        let revision: Int64
+        let payloads: [Data]
+    }
+
+    private func withFixture(
+        days: Int, paddedActive: Bool = false,
+        _ body: (URL, JournalV2Repository, JournalV2Session, Int64) throws -> Void
+    ) throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(
+            at: root, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700]
+        )
+        defer { try? FileManager.default.removeItem(at: root) }
+        let live = root.appendingPathComponent("live")
+        let output = root.appendingPathComponent("output")
+        for folder in [live, output] {
+            try FileManager.default.createDirectory(
+                at: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700]
+            )
+        }
+        let archive = root.appendingPathComponent("benchmark.json")
+        let now = Int64(days) * 86400 + 36000
+        let bytes = try makeArchive(days, paddedActive: paddedActive)
+        try BackupFile.publish(bytes, to: archive, maxBytes: JournalV2Backup.maxBytes)
+        let candidate = try JournalV2IsolatedRecovery.create(
+            archive: archive, liveDatabase: live.appendingPathComponent("worktime.sqlite"), in: output, now: now
+        )
+        let repository = try JournalV2Repository(url: candidate.databaseURL)
+        let session = try repository.load(now: now)
+        try body(candidate.databaseURL, repository, session, now)
+    }
+
+    private func makeArchive(_ days: Int, paddedActive: Bool) throws -> Data {
+        var events: [Data] = []
+        let encoder = JSONEncoder()
+        for index in 0 ..< days {
+            let start = Int64(index) * 86400 + 36000
+            let end = start + 25200
+            let command = JournalCommand.clockIn(id: UUID(), target: 25200, expectedRest: 3600)
+            try events.append(encoder.encode(JournalEvent(action: .command(command, at: start), now: start)))
+            try events.append(encoder.encode(
+                JournalEvent(action: .command(.clockOut(confirmBreak: false), at: end), now: end)
+            ))
+        }
+        if paddedActive {
+            let now = Int64(days) * 86400 + 36000
+            let start = JournalCommand.clockIn(id: UUID(), target: 25200, expectedRest: 3600)
+            try events.append(encoder.encode(JournalEvent(action: .command(start, at: now), now: now)))
+            // JSON permits trailing whitespace. Use exact real payload sizes, not a fake capacity value.
+            events = events.map { bytes in
+                var padded = bytes
+                padded.append(Data(repeating: 0x20, count: JournalRowCodec.maxRowBytes - bytes.count))
+                return padded
+            }
+        }
+        return try encoder.encode(Archive(revision: Int64(events.count), payloads: events))
+    }
+
+    @Test func `schema two benchmark fixture replays exact history and checkpoint`() throws {
+        try withFixture(days: 10) { url, repository, session, now in
+            #expect(session.catalog.days.count == 10)
+            #expect(session.version.revision == 20)
+            let started = try repository.apply(
+                .clockIn(id: UUID(), profile: WorkdayProfile()), at: now, now: now,
+                matching: session, observedAt: now
+            )
+            let id = try #require(started.catalog.activeID)
+            let updated = try repository.saveObservationCheckpoint(
+                dayID: id, observedAt: now + 10, now: now + 10, matching: started
+            )
+            let actual = try JournalV2Repository.inspectReadOnly(url: url, now: now + 10)
+            #expect(JournalV2Repository.sameCommittedState(updated, actual))
+            #expect(updated.version == started.version)
+            #expect(updated.checkpoint?.observedAt == now + 10)
+        }
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["WORKTIME_CAPACITY_STRESS"] == "1"))
+    func `actual near byte limit rejects observation without mutation and reserves exit`() throws {
+        try withFixture(days: 511, paddedActive: true) { _, repository, session, now in
+            #expect(session.version.revision == 1023)
+            #expect(session.journalCapacity.remainingBytes == JournalRowCodec.maxRowBytes)
+            let id = try #require(session.catalog.activeID)
+            #expect(throws: CatalogPersistenceError.reservedExitCapacity) {
+                try repository.recordObservation(
+                    dayID: id, gap: .init(start: now, end: now + 10), now: now + 10, matching: session
+                )
+            }
+            let preserved = try repository.load(now: now + 10)
+            #expect(JournalV2Repository.sameCommittedState(session, preserved))
+            // Store-level synthetic command only. This does not assert controller gap recovery.
+            let ended = try repository.apply(
+                .clockOut(confirmBreak: false), at: now + 10, now: now + 10, matching: session
+            )
+            #expect(ended.catalog.activeID == nil)
+            #expect(ended.version.revision == 1024)
+            let remaining = try #require(ended.journalCapacity.remainingBytes)
+            #expect(remaining < JournalRowCodec.maxRowBytes)
+        }
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["WORKTIME_BENCHMARK"] == "1"))
+    func `measure schema two replay and checkpoint on synthetic history`() throws {
+        for days in [10, 100, 500] {
+            try withFixture(days: days) { url, repository, session, now in
+                let clock = ContinuousClock()
+                var reads: [Duration] = []
+                var writes: [Duration] = []
+                var current = try repository.apply(
+                    .clockIn(id: UUID(), profile: WorkdayProfile()), at: now, now: now,
+                    matching: session, observedAt: now
+                )
+                let id = try #require(current.catalog.activeID)
+                for index in 1 ... 10 {
+                    let time = now + Int64(index) * 10
+                    let begin = clock.now
+                    let read = try JournalV2Repository.inspectReadOnly(url: url, now: time)
+                    reads.append(begin.duration(to: clock.now))
+                    #expect(JournalV2Repository.sameCommittedState(current, read))
+                    let write = clock.now
+                    current = try repository.saveObservationCheckpoint(
+                        dayID: id, observedAt: time, now: time, matching: current
+                    )
+                    writes.append(write.duration(to: clock.now))
+                    #expect(current.checkpoint?.observedAt == time)
+                }
+                print("SCHEMA_TWO_BENCHMARK days=\(days) read=\(reads.sorted()) checkpoint=\(writes.sorted())")
+            }
+        }
+    }
+}
