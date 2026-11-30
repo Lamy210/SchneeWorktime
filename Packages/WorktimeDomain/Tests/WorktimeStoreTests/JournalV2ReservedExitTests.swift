@@ -34,6 +34,8 @@ struct JournalV2ReservedExitTests {
             expectedRevision: catalog.revision
         )
         let version = StoreVersion(epoch: UUID(), revision: 1)
+        let unobserved = JournalV2LiveState(version: version, rows: [], catalog: catalog, checkpoint: nil)
+        #expect(unobserved.reservedExitStart == 100)
         let checkpoint = ObservationCheckpoint(version: version, dayID: id, observedAt: 110)
         let state = JournalV2LiveState(version: version, rows: [], catalog: catalog, checkpoint: checkpoint)
         let reserve = JournalCapacity(revision: 99_999, limit: 100_000, remainingBytes: JournalRowCodec.maxRowBytes)

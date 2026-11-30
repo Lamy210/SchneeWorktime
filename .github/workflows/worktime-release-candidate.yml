@@ -32,6 +32,9 @@ jobs:
 
       - name: Test and build
         shell: bash
+        env:
+          WORKTIME_BENCHMARK: "1"
+          WORKTIME_CAPACITY_STRESS: "1"
         run: |
           set -euo pipefail
           python3 -m unittest discover -s scripts/release -p test_build_worktime_candidate.py -v

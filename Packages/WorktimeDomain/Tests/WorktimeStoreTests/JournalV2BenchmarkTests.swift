@@ -98,14 +98,22 @@ struct JournalV2BenchmarkTests {
             }
             let preserved = try repository.load(now: now + 10)
             #expect(JournalV2Repository.sameCommittedState(session, preserved))
+            // A checkpoint-only update must invalidate an older confirmation.
+            let checked = try repository.saveObservationCheckpoint(
+                dayID: id, observedAt: now + 1, now: now + 1, matching: session
+            )
+            #expect(throws: JournalMigrationError.verificationFailed) {
+                try repository.closeUnobservedWorkday(at: now + 10, now: now + 10, matching: session)
+            }
+            #expect(try JournalV2Repository.sameCommittedState(checked, repository.load(now: now + 10)))
             // The only reserved row must preserve the unknown interval AND the clock-out.
-            let ended = try repository.closeUnobservedWorkday(at: now + 10, now: now + 10, matching: session)
+            let ended = try repository.closeUnobservedWorkday(at: now + 10, now: now + 10, matching: checked)
             #expect(ended.catalog.activeID == nil)
             #expect(ended.version.revision == 1024)
             #expect(ended.checkpoint == nil)
-            #expect(ended.catalog.observations[id] == [ObservationGap(start: now, end: now + 10)])
+            #expect(ended.catalog.observations[id] == [ObservationGap(start: now + 1, end: now + 10)])
             let snapshot = try ended.catalog.snapshot(dayID: id, now: now + 10)
-            #expect(snapshot.bounds.lower == 0)
+            #expect(snapshot.bounds.lower == 1)
             #expect(snapshot.bounds.upper == 10)
             let backup = try repository.makeBackup(now: now + 10, matching: ended)
             #expect(try JournalV2Backup.inspect(backup, now: now + 10).catalog == ended.catalog)

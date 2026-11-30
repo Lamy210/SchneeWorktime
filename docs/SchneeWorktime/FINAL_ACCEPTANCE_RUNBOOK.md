@@ -20,3 +20,9 @@ mainの対象変更時にWorktime Release Candidateが未公開artifactを生成
 ## 容量と破損復旧の設計保留
 schema-2専用の最終rowに未確認時間と退勤を格納する明示退勤を追加。読取専用snapshotの固定時刻、完全Journal/Checkpoint CAS、所有通知取消を必要とする。旧checkpointからの未観測区間を過小計上しない。観測失敗後にcheckpointを進めず、保存不能時はフェイルクローズ。自動退勤・無条件フォールバックは行わない。実SQLite上限stress、再生/backup照合、誤区間とcheckpoint更新拒否の回帰を追加。CI・実機未検証。
 隔離候補の検証マーカーはライブ採用の許可ではない。元DB/sidecar/管理台帳/削除・登録中断状態を全て照合する別の採用契約と障害試験が必要。旧epochを自動復活させない。
+
+### 確認済みの先行証跡（最新候補の認定ではない）
+- main `5e2e950695a7f4377dac7cf4c657df66d247021e` の5 workflow成功: [Tests](https://github.com/Lamy210/SchneeWorktime/actions/runs/46414456603)、[Quality](https://github.com/Lamy210/SchneeWorktime/actions/runs/46414456798)、[Swift Quality](https://github.com/Lamy210/SchneeWorktime/actions/runs/46414456738)、[Secure File Identity](https://github.com/Lamy210/SchneeWorktime/actions/runs/46414456608)、[Release Isolation TDD](https://github.com/Lamy210/SchneeWorktime/actions/runs/46414456782)。
+- #174の旧HEAD `f39ebc29` [Tests 640件/135 suites](https://github.com/Lamy210/SchneeWorktime/actions/runs/46416987497)、[容量stress/Release計測3件](https://github.com/Lamy210/SchneeWorktime/actions/runs/46416987576) 成功。500日median read 15.03ms / checkpoint 32.52ms、max 19.76ms / 38.30ms。旧HEADのSwift Qualityは失敗し、現在再検証中。
+- #175の候補照合器blob `520ad64d741ef33028e6d6ee63c45f5a75cd0a18` と一致するソースをLinux上で隔離実行、18条件成功。bundle定数のみstub。macOS署名・実ZIPの生成試験ではない。
+- RCのTest and buildで性能・実容量stressを有効化。対象mainの実候補生成と全実機受入は未達。上記は全P0の合格を意味しない。
