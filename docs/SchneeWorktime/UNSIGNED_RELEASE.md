@@ -4,7 +4,7 @@
 
 ## 候補の生成
 
-- Actionsの「Worktime Release Candidate」をmainから手動実行し、X.Y.Zを指定する。自動公開・タグ作成・Apple秘密情報・書込権限は不要。
+- mainの製品ソース・候補生成スクリプト・候補workflow変更時に、1.0.0の未公開候補を自動生成する。Actionsの「Worktime Release Candidate」をmainから手動実行し、X.Y.Zを指定することも可能。自動公開・タグ作成・Apple秘密情報・書込権限は不要。
 - テストとreleaseビルドを実施し、macOS 15以降・Runnerが生成した単一architecture（arm64またはx86_64）の.appをZIP化。Mac実機での起動は別ゲート。
 - 生成物: SchneeWorktime-<version>-macos-<arch>-adhoc.zip、SHA256SUMS、candidate.json。ZIPの展開後コード署名・plist・実行ファイルのdigestを再検証。Actions artifactはrun ID/attemptに紐付き14日保持。
 - 公開前にmainの対象SHAのCI完了、候補のsource SHA、バージョン、architecture、checksum、実機での起動/通知/保存/更新/復旧を確認。GitHub Releasesへの公開は別の明示操作で、タグを検証済みSHAに固定する。既存の署名付き汎用publisher契約は変更しない。署名付き配布やHomebrewを完了とみなさない。
@@ -22,3 +22,7 @@ Appleによる公証がないためGatekeeperで警告・起動拒否が発生�
 ## 更新と旧版への戻し方に関する制約
 
 新版が追加した訂正Journalイベントを保存したデータは、対応していない旧版で読み込めません。更新前に保存フォルダ全体と正常なJSONを保全し、更新後のデータを旧版で直接開いたり、初期化・イベント削除・上書きしたりしないでください。詳細は[障害時保全・復旧手順](RECOVERY_RUNBOOK.md#訂正イベント追加後のバージョン互換性)を参照してください。
+
+## ダウンロード後の候補照合
+
+候補のrunが指すmain SHAを別途取得し、展開したartifactディレクトリを `python3 scripts/release/verify_worktime_candidate.py --directory <artifact> --version 1.0.0 --source-sha <reviewed-main-sha>` で照合する。manifestの全フィールド、ファイル集合、SHA256SUMSの正確な内容、ZIP実バイトのdigestを検証する。これはZIP内容の署名検査や配布元の真正性の代替ではない。macOSで展開後のcodesignとInfo.plist、architecture、実機起動を別途確認する。自動候補は公開承認ではない。

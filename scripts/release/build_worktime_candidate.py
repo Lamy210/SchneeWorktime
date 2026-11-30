@@ -9,6 +9,7 @@ import tempfile
 from pathlib import Path
 
 from build_worktime_bundle import APP_NAME, BUNDLE_ID, VERSION_PATTERN, assemble
+from verify_worktime_candidate import verify
 
 
 def run(*args: str) -> None:
@@ -73,6 +74,7 @@ def package(binary: Path, output: Path, version: str, source_sha: str) -> None:
             (output / "candidate.json").write_text(
                 json.dumps(metadata, indent=2, sort_keys=True) + "\n", encoding="utf-8"
             )
+            verify(output, version, source_sha)
     except BaseException:
         shutil.rmtree(output)
         raise
