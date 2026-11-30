@@ -162,4 +162,76 @@ struct JournalV2IsolatedRecoveryTests {
             #expect(try BackupFile.load(marker) == bytes)
         }
     }
+
+    @Test func `isolated reinspection proves exact rows without writing original or candidate`() throws {
+        try fixture { live, archive, output, _ in
+            let created = try JournalV2IsolatedRecovery.create(
+                archive: archive, liveDatabase: live, in: output, now: 110
+            )
+            let original = try Data(contentsOf: live)
+            let candidate = try Data(contentsOf: created.databaseURL)
+            let backup = try BackupFile.load(archive)
+            let directory = created.databaseURL.deletingLastPathComponent()
+            let marker = directory.appendingPathComponent(JournalV2IsolatedRecovery.markerName)
+            let markerBytes = try BackupFile.load(marker)
+            let checked = try JournalV2IsolatedRecovery.reinspect(
+                archive: archive, liveDatabase: live, in: directory, now: 111
+            )
+            #expect(checked.candidateVersion == created.candidateVersion)
+            #expect(checked.sourceVersion == created.sourceVersion)
+            #expect(try Data(contentsOf: live) == original)
+            #expect(try Data(contentsOf: created.databaseURL) == candidate)
+            #expect(try BackupFile.load(archive) == backup)
+            #expect(try BackupFile.load(marker) == markerBytes)
+        }
+    }
+
+    @Test func `isolated reinspection rejects checkpoint only change at same revision`() throws {
+        try fixture { live, archive, output, _ in
+            let created = try JournalV2IsolatedRecovery.create(
+                archive: archive, liveDatabase: live, in: output, now: 110
+            )
+            let repo = try JournalV2Repository(url: created.databaseURL)
+            let current = try repo.load(now: 110)
+            let id = try #require(current.catalog.activeID)
+            let updated = try repo.saveObservationCheckpoint(
+                dayID: id, observedAt: 110, now: 110, matching: current
+            )
+            #expect(updated.version == created.candidateVersion)
+            let original = try Data(contentsOf: live)
+            let candidate = try Data(contentsOf: created.databaseURL)
+            #expect(throws: RecoveryCandidateError.verificationFailed) {
+                try JournalV2IsolatedRecovery.reinspect(
+                    archive: archive, liveDatabase: live,
+                    in: created.databaseURL.deletingLastPathComponent(), now: 111
+                )
+            }
+            #expect(try Data(contentsOf: live) == original)
+            #expect(try Data(contentsOf: created.databaseURL) == candidate)
+        }
+    }
+
+    @Test func `isolated reinspection rejects different valid archive and missing marker`() throws {
+        try fixture { live, archive, output, started in
+            let created = try JournalV2IsolatedRecovery.create(
+                archive: archive, liveDatabase: live, in: output, now: 110
+            )
+            let repo = try JournalV2Repository(url: live)
+            let ended = try repo.apply(
+                .clockOut(confirmBreak: false), at: 105, now: 105, matching: started
+            )
+            let other = archive.deletingLastPathComponent().appendingPathComponent("other.json")
+            try repo.writeBackup(to: other, now: 110, matching: ended)
+            let directory = created.databaseURL.deletingLastPathComponent()
+            #expect(throws: RecoveryCandidateError.verificationFailed) {
+                try JournalV2IsolatedRecovery.reinspect(archive: other, liveDatabase: live, in: directory, now: 111)
+            }
+            let marker = directory.appendingPathComponent(JournalV2IsolatedRecovery.markerName)
+            try FileManager.default.removeItem(at: marker)
+            #expect(throws: BackupFileError.self) {
+                try JournalV2IsolatedRecovery.reinspect(archive: archive, liveDatabase: live, in: directory, now: 111)
+            }
+            #expect(!FileManager.default.fileExists(atPath: marker.path))
+        }
+    }
 }
