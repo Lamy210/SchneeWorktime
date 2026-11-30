@@ -4,6 +4,29 @@ import WorktimeDomain
 @testable import WorktimeStore
 
 struct SchemaTwoPayloadCapacityTests {
+    @Test func `live journal exposes exact payload budget after append and reset`() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(
+            at: root, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700]
+        )
+        defer { try? FileManager.default.removeItem(at: root) }
+        let url = root.appendingPathComponent("worktime.sqlite")
+        let repository = try JournalV2Repository(url: url, createIfMissing: true)
+        let empty = try repository.load(now: 100)
+        #expect(empty.journalCapacity.remainingBytes == JournalRowCodec.maxTotalBytes)
+        let started = try repository.apply(
+            .clockIn(id: UUID(), profile: WorkdayProfile()), at: 100, now: 100,
+            matching: empty, observedAt: 100
+        )
+        let state = try JournalV2LiveStore.inspectReadOnly(url: url, now: 101)
+        let bytes = state.rows.reduce(0) { $0 + $1.payload.count }
+        #expect(bytes > 0)
+        #expect(started.journalCapacity.remainingBytes == JournalRowCodec.maxTotalBytes - bytes)
+        let ended = try repository.apply(.clockOut(confirmBreak: false), at: 110, now: 110, matching: started)
+        let reset = try repository.commitReset(repository.previewReset(now: 111, matching: ended), now: 112)
+        #expect(reset.journalCapacity.remainingBytes == JournalRowCodec.maxTotalBytes)
+    }
+
     @Test func `observation can consume its reserve but not the exit reserve`() {
         let row = JournalRowCodec.maxRowBytes
         let observation = JournalAction.observation(dayID: UUID(), start: 100, end: 200)

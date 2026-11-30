@@ -65,6 +65,43 @@ struct ManagedHistoryBackupWriterTests {
         }
     }
 
+    @Test func `interrupted empty initialization can explicitly complete without touching journal`() throws {
+        try fixture { root, repository in
+            let directory = root.appendingPathComponent(ManagedHistoryInventory.directoryName)
+            try FileManager.default.createDirectory(
+                at: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700]
+            )
+            let session = try repository.load(now: 100)
+            #expect(try repository.previewManagedHistory(now: 100, matching: session).state == .incompleteSetup)
+            try repository.completeEmptyManagedHistorySetup(now: 101, matching: session)
+            #expect(try repository.previewManagedHistory(now: 102, matching: session).state == .inventoried)
+            #expect(try ManagedHistoryRegistryFile.load(in: root).entries.isEmpty)
+            #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path).isEmpty)
+            let current = try repository.load(now: 103)
+            #expect(JournalV2Repository.sameCommittedState(current, session))
+        }
+    }
+
+    @Test func `interrupted setup with unknown files cannot complete or adopt them`() throws {
+        try fixture { root, repository in
+            let directory = root.appendingPathComponent(ManagedHistoryInventory.directoryName)
+            try FileManager.default.createDirectory(
+                at: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700]
+            )
+            let unknown = directory.appendingPathComponent("unknown.json")
+            let bytes = Data("unregistered".utf8)
+            try BackupFile.publish(bytes, to: unknown)
+            let session = try repository.load(now: 100)
+            #expect(throws: ManagedHistoryPersistenceError.incompleteInventory) {
+                try repository.completeEmptyManagedHistorySetup(now: 101, matching: session)
+            }
+            #expect(try BackupFile.load(unknown) == bytes)
+            #expect(!FileManager.default.fileExists(
+                atPath: root.appendingPathComponent(ManagedHistoryRegistryFile.filename).path
+            ))
+        }
+    }
+
     @Test func `pending erasure refuses backup and bootstrap`() throws {
         try fixture { root, repository in
             try ManagedHistoryBackupWriter.initializeEmpty(in: root)

@@ -42,6 +42,34 @@ enum ManagedHistoryBackupWriter {
         try ManagedHistoryRegistryFile.publishInitial(registry, in: root)
     }
 
+    /// Complete only an interrupted empty bootstrap, never adopt orphan files.
+    /// The caller holds the same exclusive owner lock as initialization.
+    static func completeEmptySetup(in root: URL) throws {
+        guard try !ManagedHistoryStartupFence.hasPending(in: root) else {
+            throw ManagedHistoryPersistenceError.pendingIntent
+        }
+        let registryURL = root.appendingPathComponent(ManagedHistoryRegistryFile.filename)
+        var info = stat()
+        guard lstat(registryURL.path, &info) != 0, errno == ENOENT else {
+            throw ManagedHistoryPersistenceError.incompleteInventory
+        }
+        let empty = try ManagedHistoryRegistry(entries: [])
+        let first = try ManagedHistoryInventoryReader.inspect(applicationDirectory: root, registry: empty)
+        guard first.directoryIdentity != nil, first.items.isEmpty else {
+            throw ManagedHistoryPersistenceError.incompleteInventory
+        }
+        let current = try ManagedHistoryInventoryReader.inspect(applicationDirectory: root, registry: empty)
+        guard current == first, try !ManagedHistoryStartupFence.hasPending(in: root) else {
+            throw ManagedHistoryPersistenceError.incompleteInventory
+        }
+        // Exclusive publication refuses existing files, including dangling links.
+        try ManagedHistoryRegistryFile.publishInitial(empty, in: root)
+        guard try ManagedHistoryRegistryFile.load(in: root) == empty,
+              try ManagedHistoryInventoryReader.inspect(applicationDirectory: root, registry: empty) == first,
+              try !ManagedHistoryStartupFence.hasPending(in: root)
+        else { throw ManagedHistoryPersistenceError.verificationFailed }
+    }
+
     static func publish(
         _ data: Data, epoch: UUID, in root: URL,
         beforeRegistryUpdate: () throws -> Void = {}

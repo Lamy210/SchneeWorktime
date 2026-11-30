@@ -384,6 +384,14 @@ package extension JournalV2Repository {
         _ = try revalidate(session, now: now)
     }
 
+    /// Explicit completion of an empty, interrupted managed namespace initialization.
+    func completeEmptyManagedHistorySetup(now: Int64, matching session: JournalV2Session) throws {
+        let scope = try previewManagedHistory(now: now, matching: session)
+        guard scope.state == .incompleteSetup else { throw ManagedHistoryPersistenceError.incompleteInventory }
+        try ManagedHistoryBackupWriter.completeEmptySetup(in: databaseURL.deletingLastPathComponent())
+        _ = try revalidate(session, now: now)
+    }
+
     func createManagedHistoryBackup(now: Int64, matching session: JournalV2Session) throws {
         _ = try writeManagedBackup(now: now, matching: session)
         _ = try revalidate(session, now: now)
