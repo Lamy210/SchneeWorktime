@@ -75,6 +75,114 @@ struct ManagedHistoryFileErasureTests {
         }
     }
 
+    @Test func `explicit recovery initializes progress only on the empty target epoch`() throws {
+        try fixture { url, repository, intent in
+            try reset(repository, intent: intent)
+            let root = url.deletingLastPathComponent()
+            let plan = try ManagedErasureRecovery.preview(databaseURL: url, now: 105)
+            #expect(plan.snapshot == .awaitingProgress(total: 2))
+            #expect(throws: ManagedErasureRecoveryError.missingConsent) {
+                try ManagedErasureRecovery.resume(plan, consent: "全履歴削除", notificationsSettled: true, now: 106)
+            }
+            #expect(throws: ManagedErasureRecoveryError.notificationsNotSettled) {
+                try ManagedErasureRecovery.resume(plan, consent: "全履歴削除を再開", notificationsSettled: false, now: 106)
+            }
+            #expect(try ManagedErasureRecovery.preview(databaseURL: url, now: 106) == plan)
+            try ManagedErasureRecovery.resume(plan, consent: "全履歴削除を再開", notificationsSettled: true, now: 107)
+            #expect(try !ManagedHistoryStartupFence.hasPending(in: root))
+            #expect(try ManagedHistoryRegistryFile.load(in: root).entries.isEmpty)
+            let saved = try JournalV2Repository.inspectReadOnly(url: url, now: 108)
+            #expect(saved.version.epoch == intent.targetEpoch)
+            #expect(saved.catalog == WorkdayCatalog())
+        }
+    }
+
+    @Test func `progress changes invalidate recovery confirmation and armed unlink can resume`() throws {
+        try fixture { url, repository, intent in
+            try reset(repository, intent: intent)
+            let root = url.deletingLastPathComponent()
+            try ManagedHistoryFileErasure.initialize(databaseURL: url, intent: intent, now: 105)
+            let plan = try ManagedErasureRecovery.preview(databaseURL: url, now: 106)
+            #expect(throws: ManagedHistoryPersistenceError.verificationFailed) {
+                try ManagedHistoryFileErasure.advance(databaseURL: url, intent: intent, now: 107) {
+                    throw ManagedHistoryPersistenceError.verificationFailed
+                }
+            }
+            #expect(throws: ManagedErasureRecoveryError.staleConfirmation) {
+                try ManagedErasureRecovery.resume(plan, consent: "全履歴削除を再開", notificationsSettled: true, now: 108)
+            }
+            let armed = try ManagedErasureRecovery.preview(databaseURL: url, now: 109)
+            #expect(armed.snapshot == .progress(completed: 0, total: 2, armed: true))
+            #expect(try ManagedHistoryStartupFence.hasPending(in: root))
+            try ManagedErasureRecovery.resume(armed, consent: "全履歴削除を再開", notificationsSettled: true, now: 110)
+            #expect(try !ManagedHistoryStartupFence.hasPending(in: root))
+            #expect(try ManagedHistoryRegistryFile.load(in: root).entries.isEmpty)
+        }
+    }
+
+    @Test func `semantically identical metadata with different bytes invalidates the confirmation`() throws {
+        try fixture { url, repository, intent in
+            try reset(repository, intent: intent)
+            let root = url.deletingLastPathComponent()
+            try ManagedHistoryFileErasure.initialize(databaseURL: url, intent: intent, now: 105)
+            let plan = try ManagedErasureRecovery.preview(databaseURL: url, now: 106)
+            let progress = try ManagedHistoryErasureProgressFile.load(in: root, intent: intent)
+            let marker = root.appendingPathComponent(ManagedHistoryErasureProgressFile.filename)
+            var modified = progress.bytes
+            modified.append(10)
+            try BackupFile.replaceMetadata(
+                modified, at: marker, matching: progress.bytes, maxBytes: ManagedHistoryErasureProgressFile.maxBytes
+            )
+            let current = try ManagedErasureRecovery.preview(databaseURL: url, now: 107)
+            #expect(current.snapshot == plan.snapshot)
+            #expect(current != plan)
+            #expect(throws: ManagedErasureRecoveryError.staleConfirmation) {
+                try ManagedErasureRecovery.resume(plan, consent: "全履歴削除を再開", notificationsSettled: true, now: 108)
+            }
+            #expect(try ManagedHistoryErasureProgressFile.load(in: root, intent: intent).bytes == modified)
+            let inventory = try ManagedHistoryInventoryReader.inspect(
+                applicationDirectory: root, registry: intent.registry
+            )
+            #expect(inventory.isComplete)
+            #expect(try ManagedHistoryStartupFence.hasPending(in: root))
+        }
+    }
+
+    @Test func `replacement of empty target database invalidates recovery confirmation`() throws {
+        try fixture { url, repository, intent in
+            try reset(repository, intent: intent)
+            let root = url.deletingLastPathComponent()
+            let plan = try ManagedErasureRecovery.preview(databaseURL: url, now: 105)
+            let original = root.appendingPathComponent("original.sqlite")
+            try FileManager.default.moveItem(at: url, to: original)
+            try FileManager.default.copyItem(at: original, to: url)
+            let current = try ManagedErasureRecovery.preview(databaseURL: url, now: 106)
+            #expect(current.snapshot == plan.snapshot)
+            #expect(current != plan)
+            #expect(throws: ManagedErasureRecoveryError.staleConfirmation) {
+                try ManagedErasureRecovery.resume(plan, consent: "全履歴削除を再開", notificationsSettled: true, now: 107)
+            }
+            let inventory = try ManagedHistoryInventoryReader.inspect(
+                applicationDirectory: root, registry: intent.registry
+            )
+            #expect(inventory.isComplete)
+            #expect(try ManagedHistoryStartupFence.hasPending(in: root))
+        }
+    }
+
+    @Test func `published intent on source generation cannot authorize resume`() throws {
+        try fixture { url, repository, intent in
+            let root = url.deletingLastPathComponent()
+            try ManagedHistoryErasureIntentFile.publish(intent, in: root)
+            #expect(throws: ManagedErasureRecoveryError.notResumable) {
+                try ManagedErasureRecovery.preview(databaseURL: url, now: 103)
+            }
+            #expect(try ManagedHistoryStartupFence.hasPending(in: root))
+            #expect(try ManagedHistoryRegistryFile.load(in: root) == intent.registry)
+            #expect(try repository.load(now: 104).version.epoch == intent.sourceEpoch)
+        }
+    }
+
     @Test func `unarmed missing file blocks rather than being counted as erased`() throws {
         try fixture { url, repository, intent in
             let root = url.deletingLastPathComponent()

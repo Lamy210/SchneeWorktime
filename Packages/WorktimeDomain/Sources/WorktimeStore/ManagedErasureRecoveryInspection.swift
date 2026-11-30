@@ -66,7 +66,7 @@ package enum ManagedErasureRecoveryInspection {
         }
     }
 
-    private static func readMarker(_ name: String, in root: URL, maxBytes: Int) throws -> Data? {
+    static func readMarker(_ name: String, in root: URL, maxBytes: Int) throws -> Data? {
         do {
             return try BackupFile.load(root.appendingPathComponent(name), maxBytes: maxBytes)
         } catch let BackupFileError.system(code) {
