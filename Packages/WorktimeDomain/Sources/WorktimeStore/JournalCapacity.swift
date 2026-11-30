@@ -1,8 +1,9 @@
 import Foundation
 
-/// Event-count admission headroom, not a guarantee against disk or payload exhaustion.
+/// Logical event/payload admission headroom, not a guarantee against disk exhaustion.
 public struct JournalCapacity: Sendable, Equatable {
     public let remainingEvents: Int64
+
     /// nil denotes the legacy event-only budget.
     public let remainingBytes: Int?
 
@@ -33,10 +34,10 @@ extension JournalCapacity {
     /// Reserve a full encoded row per observation/exit rather than guessing their size.
     func permitsPayload(_ action: JournalAction, bytes: Int, active: Bool) -> Bool {
         guard let remainingBytes else { return true }
-        guard bytes > 0, bytes <= remainingBytes else { return false }
+        guard bytes > 0, bytes <= JournalRowCodec.maxRowBytes, bytes <= remainingBytes else { return false }
         let reserve: Int
         switch action {
-        case .command(let command, at: _) where command.opensWorkday:
+        case let .command(command, _) where command.opensWorkday:
             reserve = 2
         case .command(.clockOut, at: _):
             reserve = 0

@@ -3,6 +3,32 @@
     import WorktimeApplication
 
     extension DesktopModel {
+        func chooseSchemaTwoCSVDestination() {
+            guard !ready, controller == nil, sessionLock != nil, schemaTwoWorkSession != nil,
+                  !schemaTwoWorkBusy, !maintenanceInProgress, !choosingBackupDestination
+            else { return }
+            choosingBackupDestination = true
+            defer { choosingBackupDestination = false }
+            backupNotice = nil
+            guard let directory = WorktimeExportFormat.csv.chooseDirectory(initialDirectory: nil) else { return }
+            guard sessionLock != nil, !ready, controller == nil, !schemaTwoWorkBusy, !maintenanceInProgress,
+                  let current = schemaTwoWorkSession
+            else { return }
+            do {
+                let root = try databaseURL().deletingLastPathComponent().resolvingSymlinksInPath()
+                guard !directory.resolvingSymlinksInPath().pathComponents.starts(with: root.pathComponents) else {
+                    backupNotice = "DBの保存先とは別の所有者専用フォルダを指定してください。"
+                    return
+                }
+                let name = WorktimeExportFormat.csv.filename
+                try current.writeCSV(to: directory.appendingPathComponent(name), now: Self.sample().wall)
+                backupNotice = "勤務履歴を保存しました：\(name)。平文CSVです。"
+            } catch {
+                backupNotice = "CSV保存を確認できません。既存ファイルを上書きせず保存先を確認してください。"
+            }
+        }
+
+
         /// Export a validated, restorable schema-2 JSON Journal without using
         /// the legacy schema-1 archive encoder or changing any live attendance.
         func chooseSchemaTwoBackupDestination() {

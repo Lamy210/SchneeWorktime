@@ -36,13 +36,13 @@ public enum JournalV2WorkActionError: Error, Equatable {
 
 public extension JournalV2WorktimeController {
     var workActionContext: JournalV2WorkActionContext {
-        JournalV2WorkActionContext(
+        let capacity = session.journalCapacity
+        return JournalV2WorkActionContext(
             sessionID: confirmationSessionID,
             version: session.version, day: session.catalog.days.last,
             checkpoint: session.checkpoint,
-            canOpenWorkday: session.journalCapacity.canOpenWorkday,
-            canAppend: session.journalCapacity.remainingEvents > 0 &&
-                (session.journalCapacity.remainingBytes ?? 1) > 0
+            canOpenWorkday: capacity.canOpenWorkday,
+            canAppend: capacity.remainingEvents > 0 && (capacity.remainingBytes ?? 1) > 0
         )
     }
 

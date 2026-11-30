@@ -32,7 +32,9 @@
                   !maintenanceInProgress, !choosingBackupDestination, var current = schemaTwoWorkSession
             else { return }
             do {
-                let updated = try current.setFutureRest(minutes: minutes, expectedDay: expectedDay, sample: Self.sample())
+                let updated = try current.setFutureRest(
+                    minutes: minutes, expectedDay: expectedDay, sample: Self.sample()
+                )
                 schemaTwoWorkSession = current
                 schemaTwoWorkGlance = updated
                 schemaTwoWorkNotice = "休憩予定を更新しました。"

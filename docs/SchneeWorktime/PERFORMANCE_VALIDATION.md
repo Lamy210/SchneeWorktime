@@ -37,3 +37,7 @@ Activity Monitorまたは Instruments でCPU、メモリ、Energy Impact、Time 
 - 未確定: CPU/RSS/起動時間・電池の数値SLO。実機ベースライン後に決める。
 
 初期リリースの合否は性能測定だけでは決定しない。通知・復旧・操作・署名/配布候補の受入確認を別に行う。
+
+## schema-2専用測定（統合PR #173）
+
+`WORKTIME_BENCHMARK=1 swift test --package-path Packages/WorktimeDomain -c release --filter JournalV2BenchmarkTests`。10/100/500日を隔離候補から生成し、schema-2のread-only full replayとCheckpoint保存を各10回計測。fixture生成は測定外。通常CIでは10日fixtureとCheckpoint CASの整合性を確認する。測定値・実機SLOは未取得。旧CatalogBenchmarkTestsは比較用であり正式形式の証跡ではない。

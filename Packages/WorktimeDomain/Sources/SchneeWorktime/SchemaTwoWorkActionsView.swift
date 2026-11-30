@@ -20,6 +20,10 @@
             case clockIn, startBreak, endBreak, clockOut
         }
 
+        private var exitReserve: Bool {
+            model.schemaTwoWorkSession?.journalCapacity.isExitReserve == true
+        }
+
         private var validProfile: Bool {
             NextDaySettings.targetRange.contains(targetMinutes) &&
                 NextDaySettings.restRange.contains(restMinutes)
@@ -47,6 +51,7 @@
                     Text(notice).font(.caption).foregroundStyle(.orange)
                 }
                 backupControls
+                WorktimeSummaryView(model: model)
                 if let glance = model.schemaTwoWorkGlance, !glance.reviewableGaps.isEmpty {
                     SchemaTwoReviewableGapsView(model: model, glance: glance)
                 }
@@ -72,6 +77,8 @@
                 model.chooseSchemaTwoBackupDestination()
             }
             .disabled(model.choosingBackupDestination || model.schemaTwoWorkBusy)
+            Button("勤務履歴をCSVで出力") { model.chooseSchemaTwoCSVDestination() }
+                .disabled(model.choosingBackupDestination || model.schemaTwoWorkBusy)
             if let backupNotice = model.backupNotice {
                 Text(backupNotice).font(.caption).textSelection(.enabled)
             }
@@ -136,12 +143,12 @@
                 switch day.state {
                 case .working:
                     Button("休憩開始") { prepare(.startBreak, context: expected) }
-                        .disabled(!expected.canAppend || model.schemaTwoWorkSession?.journalCapacity.isExitReserve == true)
+                        .disabled(!expected.canAppend || exitReserve)
                     Button("退勤") { prepare(.clockOut, context: expected) }
                         .disabled(!expected.canAppend)
                 case .onBreak:
                     Button("休憩終了") { prepare(.endBreak, context: expected) }
-                        .disabled(!expected.canAppend || model.schemaTwoWorkSession?.journalCapacity.isExitReserve == true)
+                        .disabled(!expected.canAppend || exitReserve)
                     Button("休憩を終了して退勤") { prepare(.clockOut, context: expected) }
                         .disabled(!expected.canAppend)
                 case .ended:
