@@ -1,3 +1,4 @@
+import CSQLite
 import Foundation
 import Testing
 import WorktimeDomain
@@ -87,6 +88,43 @@ struct JournalV2IsolatedRecoveryTests {
             #expect(state.version.revision == 0)
             #expect(state.catalog.days.isEmpty)
             #expect(state.checkpoint == nil)
+            #expect(!FileManager.default.fileExists(
+                atPath: staging.appendingPathComponent("CANDIDATE_VERIFIED.txt").path
+            ))
+            #expect(try Data(contentsOf: live) == original)
+            #expect(try BackupFile.load(archive) == source)
+        }
+    }
+
+    @Test func `SQLite full during candidate seed leaves original and empty candidate intact`() throws {
+        try fixture { live, archive, output, _ in
+            let original = try Data(contentsOf: live)
+            let initial = try BackupFile.load(archive)
+            let object = try JSONSerialization.jsonObject(with: initial)
+            var fields = try #require(object as? [String: Any])
+            let payloads = try #require(fields["payloads"] as? [String])
+            let payload = try #require(payloads.first.flatMap { Data(base64Encoded: $0) })
+            // A legal JSON row with trailing whitespace requires overflow pages.
+            var padded = payload
+            padded.append(Data(repeating: 0x20, count: JournalRowCodec.maxRowBytes - padded.count))
+            fields["payloads"] = [padded.base64EncodedString()]
+            let source = try JSONSerialization.data(withJSONObject: fields)
+            try BackupFile.replaceMetadata(source, at: archive, matching: initial, maxBytes: JournalV2Backup.maxBytes)
+            #expect(throws: SnapshotStoreError.sqlite(SQLITE_FULL)) {
+                try JournalV2IsolatedRecovery.createCandidate(
+                    archive: archive, liveDatabase: live, in: output, now: 110, restrictGrowthForTesting: true
+                )
+            }
+            let folders = try FileManager.default.contentsOfDirectory(atPath: output.path)
+            #expect(folders.count == 1)
+            let name = try #require(folders.first)
+            let staging = output.appendingPathComponent(name)
+            let candidate = try JournalV2Repository.inspectReadOnly(
+                url: staging.appendingPathComponent("candidate.sqlite"), now: 111
+            )
+            #expect(candidate.version.revision == 0)
+            #expect(candidate.catalog.days.isEmpty)
+            #expect(candidate.checkpoint == nil)
             #expect(!FileManager.default.fileExists(
                 atPath: staging.appendingPathComponent("CANDIDATE_VERIFIED.txt").path
             ))

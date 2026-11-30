@@ -24,6 +24,17 @@ package enum JournalV2IsolatedRecovery {
         archive: URL, liveDatabase: URL, in directory: URL, now: Int64,
         beforeCommit: (() throws -> Void)? = nil
     ) throws -> JournalV2RecoveryCandidate {
+        try createCandidate(
+            archive: archive, liveDatabase: liveDatabase, in: directory, now: now,
+            restrictGrowthForTesting: false, beforeCommit: beforeCommit
+        )
+    }
+
+    /// Internal fault-injection entry point; no production UI can select the page limit.
+    static func createCandidate(
+        archive: URL, liveDatabase: URL, in directory: URL, now: Int64,
+        restrictGrowthForTesting: Bool, beforeCommit: (() throws -> Void)? = nil
+    ) throws -> JournalV2RecoveryCandidate {
         let live = try DatabaseFileGuard.canonicalURL(liveDatabase)
         let root = live.deletingLastPathComponent()
         let input = try DatabaseFileGuard.canonicalURL(archive)
@@ -41,7 +52,10 @@ package enum JournalV2IsolatedRecovery {
         let store = try JournalV2LiveStore(url: url, createIfMissing: true, requireNew: true)
         let empty = try store.load(now: now)
         guard empty.version.epoch != decoded.version.epoch else { throw RecoveryCandidateError.verificationFailed }
-        try JournalV2RecoverySeed.write(decoded, to: url, matching: empty.version, beforeCommit: beforeCommit)
+        try JournalV2RecoverySeed.write(
+            decoded, to: url, matching: empty.version,
+            restrictGrowthForTesting: restrictGrowthForTesting, beforeCommit: beforeCommit
+        )
         let actual = try store.load(now: now)
         guard actual.version.epoch == empty.version.epoch, actual.version.revision == decoded.version.revision,
               actual.rows == decoded.rows, actual.catalog == decoded.catalog, actual.checkpoint == nil,
@@ -75,7 +89,7 @@ package enum JournalV2IsolatedRecovery {
 private enum JournalV2RecoverySeed {
     static func write(
         _ backup: JournalV2RestorableBackup, to url: URL, matching version: StoreVersion,
-        beforeCommit: (() throws -> Void)?
+        restrictGrowthForTesting: Bool, beforeCommit: (() throws -> Void)?
     ) throws {
         guard version.revision == 0 else { throw RecoveryCandidateError.verificationFailed }
         let identity = try DatabaseFileGuard.preservationIdentity(url)
@@ -86,6 +100,10 @@ private enum JournalV2RecoverySeed {
         guard try DatabaseFileGuard.preservationIdentity(url) == identity else { throw DatabaseFileError.unsafeFile }
         try execute(db, "PRAGMA trusted_schema = OFF")
         try execute(db, "PRAGMA synchronous = FULL")
+        if restrictGrowthForTesting {
+            // SQLite returns SQLITE_FULL when inserting a row requires an additional page.
+            try restrictGrowth(db)
+        }
         try execute(db, "BEGIN IMMEDIATE")
         do {
             try seed(db, backup: backup, matching: version)
@@ -94,6 +112,21 @@ private enum JournalV2RecoverySeed {
         } catch {
             try? execute(db, "ROLLBACK")
             throw error
+        }
+    }
+
+    private static func restrictGrowth(_ db: OpaquePointer) throws {
+        var pages: Int64 = 0
+        try statement(db, "PRAGMA page_count") { stmt in
+            try check(sqlite3_step(stmt), expected: SQLITE_ROW)
+            pages = sqlite3_column_int64(stmt, 0)
+        }
+        guard pages > 0 else { throw RecoveryCandidateError.verificationFailed }
+        try statement(db, "PRAGMA max_page_count = \(pages)") { stmt in
+            try check(sqlite3_step(stmt), expected: SQLITE_ROW)
+            guard sqlite3_column_int64(stmt, 0) == pages else {
+                throw RecoveryCandidateError.verificationFailed
+            }
         }
     }
 
