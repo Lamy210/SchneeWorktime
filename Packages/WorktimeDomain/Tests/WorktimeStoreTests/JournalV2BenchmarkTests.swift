@@ -47,15 +47,15 @@ struct JournalV2BenchmarkTests {
             let start = Int64(index) * 86400 + 36000
             let end = start + 25200
             let command = JournalCommand.clockIn(id: UUID(), target: 25200, expectedRest: 3600)
-            events.append(try encoder.encode(JournalEvent(action: .command(command, at: start), now: start)))
-            events.append(try encoder.encode(
+            try events.append(encoder.encode(JournalEvent(action: .command(command, at: start), now: start)))
+            try events.append(encoder.encode(
                 JournalEvent(action: .command(.clockOut(confirmBreak: false), at: end), now: end)
             ))
         }
         if paddedActive {
             let now = Int64(days) * 86400 + 36000
             let start = JournalCommand.clockIn(id: UUID(), target: 25200, expectedRest: 3600)
-            events.append(try encoder.encode(JournalEvent(action: .command(start, at: now), now: now)))
+            try events.append(encoder.encode(JournalEvent(action: .command(start, at: now), now: now)))
             // JSON permits trailing whitespace. Use exact real payload sizes, not a fake capacity value.
             events = events.map { bytes in
                 var padded = bytes

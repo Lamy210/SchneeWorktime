@@ -35,16 +35,15 @@ extension JournalCapacity {
     func permitsPayload(_ action: JournalAction, bytes: Int, active: Bool) -> Bool {
         guard let remainingBytes else { return true }
         guard bytes > 0, bytes <= JournalRowCodec.maxRowBytes, bytes <= remainingBytes else { return false }
-        let reserve: Int
-        switch action {
+        let reserve = switch action {
         case let .command(command, _) where command.opensWorkday:
-            reserve = 2
+            2
         case .command(.clockOut, at: _):
-            reserve = 0
+            0
         case .observation:
-            reserve = active ? 1 : 0
+            active ? 1 : 0
         default:
-            reserve = active ? 2 : 0
+            active ? 2 : 0
         }
         return remainingBytes - bytes >= reserve * JournalRowCodec.maxRowBytes
     }

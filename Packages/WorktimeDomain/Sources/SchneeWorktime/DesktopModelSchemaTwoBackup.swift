@@ -28,7 +28,6 @@
             }
         }
 
-
         /// Export a validated, restorable schema-2 JSON Journal without using
         /// the legacy schema-1 archive encoder or changing any live attendance.
         func chooseSchemaTwoBackupDestination() {
