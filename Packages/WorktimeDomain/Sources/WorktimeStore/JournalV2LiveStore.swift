@@ -2,19 +2,6 @@ import CSQLite
 import Foundation
 import WorktimeDomain
 
-/// Fresh-install schema-2 state. This is not an adapter for existing schema-1 files.
-struct JournalV2LiveState {
-    let version: StoreVersion
-    let rows: [JournalEventRow]
-    let catalog: WorkdayCatalog
-    /// Absence of a marker is unknown observation status, never proof of worked time.
-    let checkpoint: ObservationCheckpoint?
-}
-
-enum JournalV2LiveWriteError: Error, Equatable {
-    case committedButUnverified(StoreVersion)
-}
-
 /// A fresh-only schema-2 journal core. Application cutover and crash recovery are separate P0 work.
 /// A caller must own the directory/session lock; no automatic schema migration or deletion occurs.
 struct JournalV2LiveStore {
