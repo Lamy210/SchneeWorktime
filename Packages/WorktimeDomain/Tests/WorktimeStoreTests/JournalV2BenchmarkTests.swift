@@ -98,12 +98,20 @@ struct JournalV2BenchmarkTests {
             }
             let preserved = try repository.load(now: now + 10)
             #expect(JournalV2Repository.sameCommittedState(session, preserved))
-            // Store-level synthetic command only. This does not assert controller gap recovery.
-            let ended = try repository.apply(
-                .clockOut(confirmBreak: false), at: now + 10, now: now + 10, matching: session
-            )
+            // The only reserved row must preserve the unknown interval AND the clock-out.
+            let ended = try repository.closeUnobservedWorkday(at: now + 10, now: now + 10, matching: session)
             #expect(ended.catalog.activeID == nil)
             #expect(ended.version.revision == 1024)
+            #expect(ended.checkpoint == nil)
+            #expect(ended.catalog.observations[id] == [ObservationGap(start: now, end: now + 10)])
+            let snapshot = try ended.catalog.snapshot(dayID: id, now: now + 10)
+            #expect(snapshot.bounds.lower == 0)
+            #expect(snapshot.bounds.upper == 10)
+            let backup = try repository.makeBackup(now: now + 10, matching: ended)
+            #expect(try JournalV2Backup.inspect(backup, now: now + 10).catalog == ended.catalog)
+            #expect(throws: CatalogPersistenceError.reservedExitCapacity) {
+                try repository.closeUnobservedWorkday(at: now + 11, now: now + 11, matching: ended)
+            }
             let remaining = try #require(ended.journalCapacity.remainingBytes)
             #expect(remaining < JournalRowCodec.maxRowBytes)
         }

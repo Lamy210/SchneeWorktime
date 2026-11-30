@@ -12,3 +12,19 @@ struct JournalV2LiveState {
 enum JournalV2LiveWriteError: Error, Equatable {
     case committedButUnverified(StoreVersion)
 }
+
+extension JournalV2LiveState {
+    var reservedExitStart: Int64? {
+        guard let day = catalog.days.last, day.state == .working,
+              let interval = day.intervals.last
+        else { return nil }
+        return max(interval.start, checkpoint?.observedAt ?? interval.start)
+    }
+
+    func validateReservedExit(_ event: JournalEvent, observedAt: Int64?, capacity: JournalCapacity) throws {
+        guard case let .unobservedClockOut(dayID, start, _) = event.action else { return }
+        guard capacity.isExitReserve, catalog.activeID == dayID,
+              reservedExitStart == start, observedAt == nil
+        else { throw CatalogPersistenceError.reservedExitCapacity }
+    }
+}

@@ -17,6 +17,13 @@ public struct JournalV2Session {
         )
     }
 
+    package var reservedExitStart: Int64? {
+        guard journalCapacity.isExitReserve, journalCapacity.remainingEvents > 0,
+              (journalCapacity.remainingBytes ?? 0) > 0
+        else { return nil }
+        return source.reservedExitStart
+    }
+
     fileprivate let source: JournalV2LiveState
 
     fileprivate init(_ source: JournalV2LiveState) {
@@ -113,6 +120,18 @@ public struct JournalV2Repository {
             JournalEvent(action: .command(JournalCommand(command), at: instant), now: now),
             matching: session, observedAt: observedAt
         )
+    }
+
+    /// Explicit reserve-only clock-out. Never silently count unobserved time as worked.
+    package func closeUnobservedWorkday(at instant: Int64, now: Int64, matching session: JournalV2Session)
+        throws -> JournalV2Session
+    {
+        let current = try revalidate(session, now: now)
+        guard let start = current.reservedExitStart, let id = current.catalog.activeID,
+              start < instant, instant <= now
+        else { throw CatalogPersistenceError.reservedExitCapacity }
+        let action = JournalAction.unobservedClockOut(dayID: id, start: start, end: instant)
+        return try mutate(JournalEvent(action: action, now: now), matching: current, observedAt: nil)
     }
 
     public func recordObservation(

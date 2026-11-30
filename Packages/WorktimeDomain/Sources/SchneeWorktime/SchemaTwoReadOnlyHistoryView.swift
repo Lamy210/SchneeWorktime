@@ -21,7 +21,7 @@
             VStack(alignment: .leading, spacing: 10) {
                 Label("schema-2 · 履歴の読み取り専用確認", systemImage: "lock.shield")
                     .font(.headline)
-                Text("この画面では打刻・休憩・訂正・通知予約・復元・削除はできません。保存済みの記録だけを表示します。")
+                Text("保存済みの記録を表示します。通常の打刻・訂正には記録モードを開始してください。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 if let reason = model.message {
@@ -33,17 +33,18 @@
                 if let notice {
                     Text(notice).font(.caption).foregroundStyle(.orange)
                 }
+                SchemaTwoReservedExitView(model: model)
                 Button("通知停止を確認して勤務記録モードで開く") {
                     confirmWriteMode = true
                 }
-                .disabled(model.schemaTwoWorkBusy || model.choosingBackupDestination)
+                .disabled(model.schemaTwoWorkBusy || model.choosingBackupDestination || model.maintenanceInProgress)
                 if let status = model.schemaTwoWorkNotice {
                     Text(status).font(.caption).foregroundStyle(.orange)
                 }
                 Button("schema-2全履歴をJSONでバックアップ") {
                     model.chooseSchemaTwoBackupDestination()
                 }
-                .disabled(model.choosingBackupDestination || model.schemaTwoWorkBusy)
+                .disabled(model.choosingBackupDestination || model.schemaTwoWorkBusy || model.maintenanceInProgress)
                 Text("履歴・訂正の平文JSONです。外部の所有者専用フォルダへ保存してください。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -56,7 +57,7 @@
                     model.open(create: false)
                 }
                 .disabled(model.choosingBackupDestination || model.maintenanceInProgress)
-                Text("閲覧は同期・復旧・保存を行いません。書込み可能な正式UIと受入検証は未完成です。")
+                Text("閲覧そのものでは観測・保存を行いません。容量不足時の退勤は明示確認が必要です。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
