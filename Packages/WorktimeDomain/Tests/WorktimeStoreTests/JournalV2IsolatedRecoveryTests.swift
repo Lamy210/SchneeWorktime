@@ -234,4 +234,34 @@ struct JournalV2IsolatedRecoveryTests {
             #expect(!FileManager.default.fileExists(atPath: marker.path))
         }
     }
+
+    @Test func `isolated reinspection rejects equivalent replay with different encoded row bytes`() throws {
+        try fixture { live, archive, output, _ in
+            let created = try JournalV2IsolatedRecovery.create(
+                archive: archive, liveDatabase: live, in: output, now: 110
+            )
+            let original = try BackupFile.load(archive)
+            let object = try JSONSerialization.jsonObject(with: original)
+            var fields = try #require(object as? [String: Any])
+            let payloads = try #require(fields["payloads"] as? [String])
+            var row = try #require(payloads.first.flatMap { Data(base64Encoded: $0) })
+            row.append(0x20)
+            fields["payloads"] = [row.base64EncodedString()]
+            let changed = try JSONSerialization.data(withJSONObject: fields)
+            let expected = try JournalV2Backup.inspect(original, now: 110)
+            let equivalent = try JournalV2Backup.inspect(changed, now: 110)
+            #expect(expected.version == equivalent.version)
+            #expect(expected.catalog == equivalent.catalog)
+            let alternate = archive.deletingLastPathComponent().appendingPathComponent("alternate.json")
+            try BackupFile.publish(changed, to: alternate)
+            let candidate = try Data(contentsOf: created.databaseURL)
+            #expect(throws: RecoveryCandidateError.verificationFailed) {
+                try JournalV2IsolatedRecovery.reinspect(
+                    archive: alternate, liveDatabase: live,
+                    in: created.databaseURL.deletingLastPathComponent(), now: 111
+                )
+            }
+            #expect(try Data(contentsOf: created.databaseURL) == candidate)
+        }
+    }
 }
