@@ -204,10 +204,8 @@ package enum ManagedHistoryStartupFence {
         for name in names where try exists(root.appendingPathComponent(name)) {
             return true
         }
-        for suffix in ["-journal", "-wal", "-shm"] {
-            if try exists(URL(fileURLWithPath: url.path + suffix)) {
-                return true
-            }
+        for suffix in ["-journal", "-wal", "-shm"] where try exists(URL(fileURLWithPath: url.path + suffix)) {
+            return true
         }
         return false
     }
