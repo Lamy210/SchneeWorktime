@@ -1,0 +1,81 @@
+import Foundation
+import Testing
+import WorktimeDomain
+@testable import WorktimeStore
+
+struct JournalV2IsolatedRecoveryTests {
+    private func fixture(_ body: (URL, URL, URL, JournalV2Session) throws -> Void) throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(
+            at: root, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700]
+        )
+        defer { try? FileManager.default.removeItem(at: root) }
+        let liveRoot = root.appendingPathComponent("live")
+        let output = root.appendingPathComponent("output")
+        for directory in [liveRoot, output] {
+            try FileManager.default.createDirectory(
+                at: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700]
+            )
+        }
+        let live = liveRoot.appendingPathComponent("worktime.sqlite")
+        let repo = try JournalV2Repository(url: live, createIfMissing: true)
+        let started = try repo.apply(
+            .clockIn(id: UUID(), profile: WorkdayProfile()), at: 100, now: 100,
+            matching: repo.load(now: 100), observedAt: 100
+        )
+        let archive = root.appendingPathComponent("backup.json")
+        try repo.writeBackup(to: archive, now: 101, matching: started)
+        try body(live, archive, output, started)
+    }
+
+    @Test func `isolated candidate preserves corrupt original and archive without reusing epoch or checkpoint`() throws {
+        try fixture { live, archive, output, started in
+            let bytes = Data("corrupt original".utf8)
+            try bytes.write(to: live)
+            let backup = try BackupFile.load(archive)
+            let result = try JournalV2IsolatedRecovery.create(archive: archive, liveDatabase: live, in: output, now: 110)
+            #expect(result.sourceVersion == started.version)
+            #expect(result.candidateVersion.epoch != started.version.epoch)
+            let recovered = try JournalV2Repository.inspectReadOnly(url: result.databaseURL, now: 111)
+            #expect(recovered.version == result.candidateVersion)
+            #expect(recovered.catalog == started.catalog)
+            #expect(recovered.version.revision == started.version.revision)
+            #expect(recovered.checkpoint == nil)
+            #expect(try Data(contentsOf: live) == bytes)
+            #expect(try BackupFile.load(archive) == backup)
+            #expect(result.databaseURL.lastPathComponent == "candidate.sqlite")
+            let marker = result.databaseURL.deletingLastPathComponent().appendingPathComponent("CANDIDATE_VERIFIED.txt")
+            #expect(FileManager.default.fileExists(atPath: marker.path))
+        }
+    }
+
+    @Test func `malformed archive and destination inside live root produce no candidate`() throws {
+        try fixture { live, archive, output, _ in
+            let original = try Data(contentsOf: live)
+            let root = live.deletingLastPathComponent()
+            #expect(throws: BackupFileError.invalidDestination) {
+                try JournalV2IsolatedRecovery.create(archive: archive, liveDatabase: live, in: root, now: 110)
+            }
+            try Data("invalid-json".utf8).write(to: archive)
+            #expect(throws: JournalV2BackupError.invalidArchive) {
+                try JournalV2IsolatedRecovery.create(archive: archive, liveDatabase: live, in: output, now: 110)
+            }
+            #expect(try FileManager.default.contentsOfDirectory(atPath: output.path).isEmpty)
+            #expect(try Data(contentsOf: live) == original)
+        }
+    }
+
+    @Test func `pending erasure prevents isolated reconstruction even with a valid external archive`() throws {
+        try fixture { live, archive, output, _ in
+            let root = live.deletingLastPathComponent()
+            let marker = root.appendingPathComponent(ManagedHistoryErasureIntentFile.filename)
+            let bytes = Data("invalid intent".utf8)
+            try BackupFile.publish(bytes, to: marker)
+            #expect(throws: ManagedHistoryPersistenceError.pendingIntent) {
+                try JournalV2IsolatedRecovery.create(archive: archive, liveDatabase: live, in: output, now: 110)
+            }
+            #expect(try FileManager.default.contentsOfDirectory(atPath: output.path).isEmpty)
+            #expect(try BackupFile.load(marker) == bytes)
+        }
+    }
+}
