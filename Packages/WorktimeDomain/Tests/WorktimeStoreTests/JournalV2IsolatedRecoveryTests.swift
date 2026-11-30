@@ -133,6 +133,22 @@ struct JournalV2IsolatedRecoveryTests {
         }
     }
 
+    @Test func `pending registration prevents isolated reconstruction without modifying files`() throws {
+        try fixture { live, archive, output, _ in
+            let root = live.deletingLastPathComponent()
+            let marker = root.appendingPathComponent(ManagedHistoryRegistration.filename)
+            let bytes = Data("registration pending".utf8)
+            try BackupFile.publish(bytes, to: marker)
+            let original = try Data(contentsOf: live)
+            #expect(throws: ManagedHistoryPersistenceError.pendingIntent) {
+                try JournalV2IsolatedRecovery.create(archive: archive, liveDatabase: live, in: output, now: 110)
+            }
+            #expect(try FileManager.default.contentsOfDirectory(atPath: output.path).isEmpty)
+            #expect(try BackupFile.load(marker) == bytes)
+            #expect(try Data(contentsOf: live) == original)
+        }
+    }
+
     @Test func `pending erasure prevents isolated reconstruction even with a valid external archive`() throws {
         try fixture { live, archive, output, _ in
             let root = live.deletingLastPathComponent()

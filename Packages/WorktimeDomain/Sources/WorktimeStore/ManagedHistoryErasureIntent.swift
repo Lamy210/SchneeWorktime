@@ -145,6 +145,9 @@ enum ManagedHistoryErasureIntentFile {
 
     static func publish(_ intent: ManagedHistoryErasureIntent, in directory: URL) throws {
         try intent.validate()
+        guard try !ManagedHistoryRegistration.pending(in: directory) else {
+            throw ManagedHistoryPersistenceError.pendingIntent
+        }
         let registry = try ManagedHistoryRegistryFile.load(in: directory)
         let inventory = try ManagedHistoryInventoryReader.inspect(applicationDirectory: directory, registry: registry)
         guard intent.registry == registry,
@@ -181,6 +184,27 @@ package enum ManagedHistoryStartupFence {
             ManagedHistoryErasureCompletion.filename
         ]
         for name in markers where try exists(directory.appendingPathComponent(name)) {
+            return true
+        }
+        return false
+    }
+
+    /// A missing DB is not a fresh installation if app-owned history metadata
+    /// or an SQLite sidecar remains. Presence alone is enough to stop creation.
+    package static func hasPriorHistoryArtifacts(for database: URL) throws -> Bool {
+        let url = try DatabaseFileGuard.canonicalURL(database)
+        let root = url.deletingLastPathComponent()
+        let names = [
+            ManagedHistoryRegistryFile.filename, ManagedHistoryInventory.directoryName,
+            ManagedHistoryRegistration.filename
+        ]
+        if try hasPending(in: root) {
+            return true
+        }
+        for name in names where try exists(root.appendingPathComponent(name)) {
+            return true
+        }
+        for suffix in ["-journal", "-wal", "-shm"] where try exists(URL(fileURLWithPath: url.path + suffix)) {
             return true
         }
         return false

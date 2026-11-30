@@ -45,3 +45,9 @@ Activity Monitorまたは Instruments でCPU、メモリ、Energy Impact、Time 
 ### 実payload上限付近の任意ストレス試験
 
 `WORKTIME_CAPACITY_STRESS=1 swift test --package-path Packages/WorktimeDomain -c release --filter JournalV2BenchmarkTests`。合成JSONの末尾空白を利用して1023行×64KiBの実SQLite候補を作成し、残り64KiBで観測を拒否して原本状態不変・退勤rowの保存を照合する。通常CIでは無効（メモリ/I/O負荷が大きい）。これはStore層の試験で、Controllerの繰り返しギャップ回復や実ディスク満杯の保証ではない。未実行。
+
+手動の `Schema-2 Stress and Performance` workflowでrelease buildの任意ストレス・性能測定をまとめて実行できる。デフォルトブランチ統合後にworkflow_dispatch可能。通常必須CIとは分離し、測定値取得までは合格扱いにしない。
+
+通常のmacOS Testsでも10/100/500日ベンチマークを有効化し、CIログにdebug buildの計測値を記録する。release build・実payload上限試験は手動workflowで分離。CI runnerの時間値は実機SLOの合格証跡としない。
+
+#174ではStore関連PRで `Schema-2 Stress and Performance` を自動実行する（従来の手動起動も維持）。原本バイト保全・隔離候補生成の同期I/OをメインActor外へ移し、保守ゲートと所有者ロックは処理完了まで保持する。通常のJournal再生・Checkpointは依然同期であり、性能測定後に別途検討。実機応答性・メモリ上限は未測定。

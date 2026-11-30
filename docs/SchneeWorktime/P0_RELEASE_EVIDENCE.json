@@ -216,7 +216,7 @@
       "test_ids": [],
       "evidence_urls": [],
       "source_sha": null,
-      "note": "原本の非破壊保全は#165統合済み。#173で外部schema-2バックアップの隔離候補とUIを実装中。候補採用・実機・障害受入は未達。"
+      "note": "原本保全#165、隔離候補生成・UI・SQLITE_FULL回帰#173を統合。#174でDB消失時の初期化拒否と非同期保全を追加中。安全な採用・実機・障害受入未達。"
     },
     "AC-32": {
       "status": "unverified",
@@ -440,7 +440,7 @@
       "test_ids": [],
       "evidence_urls": [],
       "source_sha": null,
-      "note": "DB・登録済み管理ファイル消去と明示取消/再開UIは#171まで統合済み。勤務由来診断データの全所在・実機検証が未完了。"
+      "note": "DB・登録済み管理ファイル消去と明示取消/再開UIは#171まで統合。#174で登録中断フェンス・診断所在の限定棚卸し。実機・全所在未確認。"
     },
     "AC-75": {
       "status": "unverified",
@@ -1051,7 +1051,7 @@
       "test_ids": [],
       "evidence_urls": [],
       "source_sha": null,
-      "note": "PR #109の5/5成功とmain push SHAの成功を混同しない。"
+      "note": "#173のPR CI 5/5と632 tests/135 suitesを確認済み。現行mainのpush CI完了を別途確認する。"
     },
     "macos_real_device_qa": {
       "status": "unverified",
@@ -1065,7 +1065,7 @@
       "test_ids": [],
       "evidence_urls": [],
       "source_sha": null,
-      "note": "DB破損・電源断・容量不足・CAS競合・復元中断の受入が未完了。"
+      "note": "#173の実SQLITE_FULL候補seed回帰は成功。OS ENOSPC・強制終了/電源断・候補採用・実機は未達。"
     },
     "data_erasure": {
       "status": "blocked",
@@ -1079,7 +1079,7 @@
       "test_ids": [],
       "evidence_urls": [],
       "source_sha": null,
-      "note": "schema-2書込み経路とイベント件数予約は統合済み。#173でバイト予約を追加中。実容量上限付近・繰返す観測ギャップ・ENOSPCの受入は未完了。"
+      "note": "#173で件数/バイト予約と通常回帰を統合。#174で実64MiB上限stressをPR CIに追加中。連続gap、OS ENOSPC未達。"
     },
     "release_candidate": {
       "status": "unverified",
@@ -1093,7 +1093,7 @@
       "test_ids": [],
       "evidence_urls": [],
       "source_sha": null,
-      "note": "旧schema-1の計測に加え#173でschema-2専用fixture/計測を追加中。数値SLO・実測・実機受入は未取得。"
+      "note": "#173でschema-2専用fixture/計測を統合。#174でPR CI/手動release計測を有効化、保全/候補生成を別タスクへ移行中。数値・実機受入未確認。"
     }
   }
 }

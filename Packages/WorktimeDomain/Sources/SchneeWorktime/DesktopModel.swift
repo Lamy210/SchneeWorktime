@@ -294,6 +294,8 @@
             queueReminders(force: true)
             if (error as? DesktopStorageLaunchError) == .pendingManagedErasure {
                 message = "未完了の全履歴消去があります。勤務記録を停止しました。既存DB・管理ファイルは変更していません。"
+            } else if (error as? DesktopStorageLaunchError) == .missingDatabaseWithHistoryArtifacts {
+                message = "DBが見つかりませんが履歴関連ファイルが残っています。新規作成せず保存フォルダ全体を保全してください。"
             } else if error is CommittedCheckpointError {
                 message = "操作は保存済みですが観測情報の保存に失敗しました。再操作せず既存データを再読込してください。"
             } else if let lockError = error as? LocalSessionLockError {

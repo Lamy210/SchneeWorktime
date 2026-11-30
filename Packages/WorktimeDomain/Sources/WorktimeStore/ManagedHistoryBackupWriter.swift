@@ -13,7 +13,9 @@ enum ManagedHistoryBackupWriter {
     /// Explicit bootstrap only. Existing directories or metadata, including
     /// crash remnants, are never silently adopted or replaced.
     static func initializeEmpty(in root: URL) throws {
-        guard root.isFileURL, try !ManagedHistoryStartupFence.hasPending(in: root) else {
+        guard root.isFileURL, try !ManagedHistoryStartupFence.hasPending(in: root),
+              try !ManagedHistoryRegistration.pending(in: root)
+        else {
             throw ManagedHistoryPersistenceError.pendingIntent
         }
         let parent = open(root.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
@@ -48,6 +50,9 @@ enum ManagedHistoryBackupWriter {
         guard try !ManagedHistoryStartupFence.hasPending(in: root) else {
             throw ManagedHistoryPersistenceError.pendingIntent
         }
+        guard try !ManagedHistoryRegistration.pending(in: root) else {
+            throw ManagedHistoryPersistenceError.incompleteInventory
+        }
         let registryURL = root.appendingPathComponent(ManagedHistoryRegistryFile.filename)
         var info = stat()
         guard lstat(registryURL.path, &info) != 0, errno == ENOENT else {
@@ -77,6 +82,9 @@ enum ManagedHistoryBackupWriter {
         guard try !ManagedHistoryStartupFence.hasPending(in: root) else {
             throw ManagedHistoryPersistenceError.pendingIntent
         }
+        guard try !ManagedHistoryRegistration.pending(in: root) else {
+            throw ManagedHistoryPersistenceError.incompleteInventory
+        }
         let registryURL = root.appendingPathComponent(ManagedHistoryRegistryFile.filename)
         let original = try BackupFile.load(registryURL, maxBytes: ManagedHistoryRegistry.maxBytes)
         let registry = try ManagedHistoryRegistry.decode(original)
@@ -85,9 +93,18 @@ enum ManagedHistoryBackupWriter {
               registry.entries.count < ManagedHistoryRegistry.maxEntries
         else { throw ManagedHistoryPersistenceError.incompleteInventory }
 
+        let backup = try JournalV2Backup.decodeValidated(data, now: Int64.max)
+        guard backup.version.epoch == epoch, let identity = inventory.directoryIdentity else {
+            throw ManagedHistoryPersistenceError.verificationFailed
+        }
         let id = UUID()
+        let intent = ManagedHistoryRegistration(
+            id: id, epoch: epoch, revision: backup.version.revision,
+            originalRegistry: original, directory: identity
+        )
+        let marker = try intent.publish(in: root)
         let directory = root.appendingPathComponent(ManagedHistoryInventory.directoryName, isDirectory: true)
-        let file = directory.appendingPathComponent("backup-\(id.uuidString).json")
+        let file = directory.appendingPathComponent(intent.name)
         try BackupFile.publish(data, to: file, maxBytes: JournalV2Backup.maxBytes)
         let entry = try verifiedEntry(file: file, id: id, epoch: epoch, data: data)
         let next = try ManagedHistoryRegistry(entries: registry.entries + [entry])
@@ -104,10 +121,14 @@ enum ManagedHistoryBackupWriter {
         guard try ManagedHistoryRegistryFile.load(in: root) == next,
               try ManagedHistoryInventoryReader.inspect(applicationDirectory: root, registry: next) == after
         else { throw ManagedHistoryPersistenceError.verificationFailed }
+        try BackupFile.removeMetadata(
+            at: root.appendingPathComponent(ManagedHistoryRegistration.filename),
+            matching: marker, maxBytes: ManagedHistoryRegistration.maxBytes
+        )
         return entry
     }
 
-    private static func verifiedEntry(
+    static func verifiedEntry(
         file: URL, id: UUID, epoch: UUID, data: Data
     ) throws -> ManagedHistoryEntry {
         let identity = try fileIdentity(file)

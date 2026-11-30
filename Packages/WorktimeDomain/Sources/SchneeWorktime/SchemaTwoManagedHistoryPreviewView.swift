@@ -51,6 +51,8 @@
                 "専用フォルダと空の台帳を新規作成します。既存データは変更しません。"
             case .completeEmptySetup:
                 "既存の専用フォルダが空で台帳がない場合のみ、初期化を完了します。ファイルは採用しません。"
+            case .completeRegistration:
+                "中断記録と現在の履歴に一致するバックアップだけ登録します。不明なファイルは変更しません。"
             case .backup:
                 "勤務履歴の平文JSONを専用フォルダへ保存します。将来の全履歴消去の対象になります。"
             case nil:
@@ -104,6 +106,9 @@
                 Button("空の専用フォルダの初期化を完了") { request(.completeEmptySetup) }
                     .disabled(!model.canPreviewSchemaTwoReset)
                 Text("専用フォルダが空で台帳がない場合だけ実行できます。").font(.caption)
+            } else if value.scope.state == .inconsistent {
+                Button("中断したバックアップ登録を確認・完了") { request(.completeRegistration) }
+                    .disabled(!model.canPreviewSchemaTwoReset)
             } else if value.scope.state == .inventoried {
                 Button("管理バックアップを作成") { request(.backup) }
                     .disabled(!model.canPreviewSchemaTwoReset)
