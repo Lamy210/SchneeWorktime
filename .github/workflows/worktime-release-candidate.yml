@@ -121,7 +121,7 @@ jobs:
           {
             printf '## SchneeWorktime %s RC\n\n' "$VERSION"
             printf '検証用・未公開の候補です。正式版ではありません。\n\n'
-            printf -- '- 対象コミット: `%s`\n' "$GITHUB_SHA"
+            printf -- '- 対象コミット: %s\n' "$GITHUB_SHA"
             printf -- '- CI: %s/%s/actions/runs/%s (attempt %s)\n' \
               "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
             printf -- '- macOS 15以降、単一architecture、ad-hoc署名、Apple公証なし。\n'
