@@ -17,6 +17,9 @@ package struct JournalV2RecoveryCandidate {
 }
 
 package enum JournalV2IsolatedRecovery {
+    static let markerName = "CANDIDATE_VERIFIED.txt"
+    static let markerBytes = Data("Verified isolated candidate; NOT adopted; no portable checkpoint.\n".utf8)
+
     /// Caller holds the live application owner lock and stops all writers.
     /// Both archive and destination must be outside the live root.
     /// Failure leaves any partial output isolated, never automatically adopted.
@@ -65,8 +68,7 @@ package enum JournalV2IsolatedRecovery {
               try !ManagedHistoryStartupFence.hasPending(in: root),
               try !ManagedHistoryRegistration.pending(in: root)
         else { throw RecoveryCandidateError.verificationFailed }
-        let notice = Data("Verified isolated candidate; NOT adopted; no portable checkpoint.\n".utf8)
-        try BackupFile.publish(notice, to: staging.appendingPathComponent("CANDIDATE_VERIFIED.txt"))
+        try BackupFile.publish(markerBytes, to: staging.appendingPathComponent(markerName))
         return JournalV2RecoveryCandidate(
             databaseURL: url, sourceVersion: decoded.version, candidateVersion: actual.version
         )

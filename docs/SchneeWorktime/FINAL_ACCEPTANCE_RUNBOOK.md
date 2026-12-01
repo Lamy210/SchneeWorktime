@@ -26,3 +26,6 @@ schema-2専用の最終rowに未確認時間と退勤を格納する明示退勤
 - #174の旧HEAD `f39ebc29` [Tests 640件/135 suites](https://github.com/Lamy210/SchneeWorktime/actions/runs/46416987497)、[容量stress/Release計測3件](https://github.com/Lamy210/SchneeWorktime/actions/runs/46416987576) 成功。500日median read 15.03ms / checkpoint 32.52ms、max 19.76ms / 38.30ms。旧HEADのSwift Qualityは失敗し、現在再検証中。
 - #175の候補照合器blob `520ad64d741ef33028e6d6ee63c45f5a75cd0a18` と一致するソースをLinux上で隔離実行、18条件成功。bundle定数のみstub。macOS署名・実ZIPの生成試験ではない。
 - RCのTest and buildで性能・実容量stressを有効化。対象mainの実候補生成と全実機受入は未達。上記は全P0の合格を意味しない。
+
+### 候補の再検証
+隔離候補の再検証UIを追加。候補と外部archiveの完全行一致・Checkpoint不在・マーカー・identityを確認するが、真正性やライブ採用の承認ではない。正常再検証・同revision Checkpoint競合・別archive/マーカー消失を回帰対象とする。ライブ採用、OS障害、実機は未達。
