@@ -162,6 +162,34 @@ jobs:
         )
         self.assertEqual([], violations)
 
+    def test_worktime_rc_registration_has_exact_job_scoped_permissions(self) -> None:
+        path = ".github/workflows/worktime-release-candidate.yml"
+        workflow = """
+on:
+  push:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: macos-latest
+  register-draft:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+"""
+        self.assertEqual([], self.validate(workflow, path=path))
+        for changed in (
+            workflow.replace("  register-draft:", "  other-job:"),
+            workflow.replace("      actions: read", "      actions: write"),
+            workflow.replace("      contents: write", "      contents: read"),
+            workflow.replace("      contents: write", "      contents: write\n      pull-requests: write"),
+            workflow.replace("    runs-on: macos-latest", "    runs-on: macos-latest\n    permissions:\n      contents: write"),
+        ):
+            with self.subTest(changed=changed):
+                self.assertTrue(self.validate(changed, path=path))
+        self.assertTrue(self.validate(workflow, path=".github/workflows/other.yml"))
+
     def test_rejects_broadened_release_publication_permission(self) -> None:
         violations = self.validate(
             """

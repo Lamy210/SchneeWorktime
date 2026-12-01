@@ -4,10 +4,10 @@
 
 ## 候補の生成
 
-- mainの製品ソース・候補生成スクリプト・候補workflow変更時に、1.0.0の未公開候補を自動生成する。Actionsの「Worktime Release Candidate」をmainから手動実行し、X.Y.Zを指定することも可能。自動公開・タグ作成・Apple秘密情報・書込権限は不要。
+- mainの製品ソース・候補生成スクリプト・候補workflow変更時に、1.0.0の未公開候補を自動生成する。Actionsの「Worktime Release Candidate」をmainから手動実行し、X.Y.Zを指定することも可能。候補生成jobはread-only。成功後に独立した登録jobがGitHub ReleasesへDraft Pre-releaseを自動登録する。
 - テストとreleaseビルドを実施し、macOS 15以降・Runnerが生成した単一architecture（arm64またはx86_64）の.appをZIP化。Mac実機での起動は別ゲート。
 - 生成物: SchneeWorktime-<version>-macos-<arch>-adhoc.zip、SHA256SUMS、candidate.json。ZIPの展開後コード署名・plist・実行ファイルのdigestを再検証。Actions artifactはrun ID/attemptに紐付き14日保持。
-- 公開前にmainの対象SHAのCI完了、候補のsource SHA、バージョン、architecture、checksum、実機での起動/通知/保存/更新/復旧を確認。GitHub Releasesへの公開は別の明示操作で、タグを検証済みSHAに固定する。既存の署名付き汎用publisher契約は変更しない。署名付き配布やHomebrewを完了とみなさない。
+- 公開前にmainの対象SHAのCI完了、候補のsource SHA、バージョン、architecture、checksum、実機での起動/通知/保存/更新/復旧を確認。Draft登録は公開ではない。GitHub Releasesへの公開は別の明示操作で、タグを検証済みSHAに固定する。既存の署名付き汎用publisher契約は変更しない。署名付き配布やHomebrewを完了とみなさない。
 
 ## インストール時の注意
 
@@ -26,3 +26,7 @@ Appleによる公証がないためGatekeeperで警告・起動拒否が発生�
 ## ダウンロード後の候補照合
 
 候補のrunが指すmain SHAを別途取得し、展開したartifactディレクトリを `python3 scripts/release/verify_worktime_candidate.py --directory <artifact> --version 1.0.0 --source-sha <reviewed-main-sha>` で照合する。manifestの全フィールド、ファイル集合、SHA256SUMSの正確な内容、ZIP実バイトのdigestを検証する。これはZIP内容の署名検査や配布元の真正性の代替ではない。macOSで展開後のcodesignとInfo.plist、architecture、実機起動を別途確認する。自動候補は公開承認ではない。
+
+## CIによるRCのDraft登録
+
+mainの候補生成成功後、独立jobが同じrun/attemptのartifact ID、GitHub APIのdigest・repository・source SHA、外側ZIPの実バイト、許可された3ファイル、内側ZIPのchecksumを再検証する。`vX.Y.Z-rc.<run_number>.<run_attempt>` を対象SHAに固定したDraft Pre-releaseとして登録し、ZIP、SHA256SUMS、candidate.jsonを添付する。再試行は別RCとし、既存tag・releaseを上書きしない。失敗時に部分Draftが残る可能性があり、公開せず内容を確認する。登録jobのみcontents: write、候補作成はread-only。公開、正式タグ、Latest、Homebrew、公証は自動化しない。全main CIと実機・P0受入証跡を確認してから手動公開する。Draftのassetは変更可能なため公開前に再検証する。
