@@ -29,3 +29,6 @@ schema-2専用の最終rowに未確認時間と退勤を格納する明示退勤
 
 ### 候補の再検証
 隔離候補の再検証UIを追加。候補と外部archiveの完全行一致・Checkpoint不在・マーカー・identityを確認するが、真正性やライブ採用の承認ではない。正常再検証・同revision Checkpoint競合・別archive/マーカー消失を回帰対象とする。ライブ採用、OS障害、実機は未達。
+
+### CIによるDraft RC登録
+候補生成と同一run/attemptの検証済みartifactを登録jobが再検証し、Draft Pre-releaseを作る。正式版公開・Latest・Homebrewは不実施。Draftの登録成功は全P0の合格やmacOS実機起動を意味しない。公開前に対象SHAの全ゲート・assetを改めて確認する。

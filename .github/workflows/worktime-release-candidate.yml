@@ -24,6 +24,9 @@ jobs:
     if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: macos-latest
     timeout-minutes: 25
+    outputs:
+      artifact_id: ${{ steps.candidate_upload.outputs.artifact-id }}
+      artifact_digest: ${{ steps.candidate_upload.outputs.artifact-digest }}
     steps:
       - name: Checkout reviewed source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -58,9 +61,79 @@ jobs:
             --version "$VERSION" --source-sha "$(git rev-parse HEAD)"
 
       - name: Upload verified candidate
+        id: candidate_upload
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: worktime-candidate-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/worktime-candidate/
           if-no-files-found: error
           retention-days: 14
+
+  register-draft:
+    name: Register verified RC draft
+    needs: candidate
+    if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Checkout trusted main control code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Verify exact same-run artifact and register draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version || '1.0.0' }}
+          ARTIFACT_ID: ${{ needs.candidate.outputs.artifact_id }}
+          ARTIFACT_DIGEST: ${{ needs.candidate.outputs.artifact_digest }}
+          REPOSITORY_ID: ${{ github.repository_id }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == refs/heads/main ]]
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          [[ "$ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
+          [[ "$REPOSITORY_ID" =~ ^[1-9][0-9]*$ ]]
+          [[ "$GITHUB_RUN_ID" =~ ^[1-9][0-9]*$ ]]
+          [[ "$GITHUB_RUN_ATTEMPT" =~ ^[1-9][0-9]*$ ]]
+          [[ "$GITHUB_RUN_NUMBER" =~ ^[1-9][0-9]*$ ]]
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID" > "$tmp/metadata.json"
+          python3 scripts/ci/current_run_artifact_identity.py \
+            --metadata "$tmp/metadata.json" --artifact-id "$ARTIFACT_ID" \
+            --artifact-name "worktime-candidate-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            --artifact-digest "$ARTIFACT_DIGEST" --run-id "$GITHUB_RUN_ID" \
+            --repository-id "$REPOSITORY_ID" --head-repository-id "$REPOSITORY_ID" \
+            --source-sha "$GITHUB_SHA" > "$tmp/identity.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > "$tmp/artifact.zip"
+          python3 scripts/release/prepare_worktime_rc_draft.py \
+            --archive "$tmp/artifact.zip" --identity "$tmp/identity.json" \
+            --directory "$tmp/assets" --version "$VERSION" --source-sha "$GITHUB_SHA"
+          # Never mutate a previous tag or draft; a new attempt gets a distinct RC identity.
+          tag="v$VERSION-rc.$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
+          notes="$tmp/notes.md"
+          {
+            printf '## SchneeWorktime %s RC\n\n' "$VERSION"
+            printf '検証用・未公開の候補です。正式版ではありません。\n\n'
+            printf -- '- 対象コミット: `%s`\n' "$GITHUB_SHA"
+            printf -- '- CI: %s/%s/actions/runs/%s (attempt %s)\n' \
+              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+            printf -- '- macOS 15以降、単一architecture、ad-hoc署名、Apple公証なし。\n'
+            printf -- '- 機能テスト・容量ストレス・ZIP/manifest/SHA256照合済み。\n'
+            printf -- '- 実機受入・P0証跡・公開承認は別途必要。本番勤怠に使用しないでください。\n'
+          } > "$notes"
+          gh release create "$tag" "$tmp/assets/"* --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "SchneeWorktime $VERSION RC ($GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT)" \
+            --notes-file "$notes" --draft --prerelease --latest=false
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" \
+            --json isDraft,isPrerelease,targetCommitish,assets,tagName \
+            > "$tmp/release.json"
+          python3 scripts/release/prepare_worktime_rc_draft.py \
+            --verify-release "$tmp/release.json" --directory "$tmp/assets" \
+            --version "$VERSION" --source-sha "$GITHUB_SHA" --tag "$tag"
