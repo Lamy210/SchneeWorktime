@@ -1,7 +1,7 @@
 import Foundation
 import Testing
-import WorktimeDomain
 @testable import WorktimeApplication
+import WorktimeDomain
 
 struct WorktimeDashboardSummaryTests {
     private func started(target: Int64 = 25200, rest: Int64 = 3600) throws -> WorkdayCatalog {
