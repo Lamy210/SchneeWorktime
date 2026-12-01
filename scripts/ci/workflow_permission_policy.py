@@ -25,6 +25,14 @@ KEY_RE = re.compile(
 JOBS_RE = re.compile(rf"^{yaml_key_pattern('jobs')}:\s*(?:#.*)?$")
 
 ALLOWED_WRITE_PERMISSIONS: dict[tuple[str, str], dict[str, str]] = {
+    # Draft-only RC registration from trusted main, separate from the read-only build.
+    (
+        ".github/workflows/worktime-release-candidate.yml",
+        "register-draft",
+    ): {
+        "actions": "read",
+        "contents": "write",
+    },
     (
         ".github/workflows/reusable-macos-release.yml",
         "publish",
