@@ -49,7 +49,9 @@
                         }
                     }
                     if let selected {
-                        WorktimeBoundaryTimeField(original: selected, minutes: $minutes, pendingInput: $pendingTimeInput)
+                        WorktimeBoundaryTimeField(
+                            original: selected, minutes: $minutes, pendingInput: $pendingTimeInput
+                        )
                     }
                     Text("±1440分以内。元の秒は維持し、隣接する区間だけ変更します。")
                         .font(.caption)

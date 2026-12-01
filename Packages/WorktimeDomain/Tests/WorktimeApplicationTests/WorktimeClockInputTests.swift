@@ -37,6 +37,7 @@ struct WorktimeClockInputTests {
         let original: Int64 = 3637
         #expect(WorktimeClockInput.offsetMinutes(from: original, to: Date(timeIntervalSince1970: 7200)) == 60)
         #expect(WorktimeClockInput.offsetMinutes(from: original, to: Date(timeIntervalSince1970: 0)) == -60)
-        #expect(WorktimeClockInput.offsetMinutes(from: original, to: Date(timeIntervalSince1970: 90000)) == nil)
+        #expect(WorktimeClockInput.offsetMinutes(from: original, to: Date(timeIntervalSince1970: 90000)) == 1440)
+        #expect(WorktimeClockInput.offsetMinutes(from: original, to: Date(timeIntervalSince1970: 90060)) == nil)
     }
 }
