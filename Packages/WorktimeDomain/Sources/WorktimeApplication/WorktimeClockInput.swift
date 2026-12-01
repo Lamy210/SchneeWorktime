@@ -6,11 +6,14 @@ package struct WorktimeClockInput: Equatable, Sendable {
     package let minute: Int
 
     package init?(_ text: String) {
-        let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let value = trimmed.applyingTransform(.fullwidthToHalfwidth, reverse: false),
+              value.range(of: #"^(?:[0-9]{1,2}:[0-9]{2}|[0-9]{1,4})$"#, options: .regularExpression) != nil
+        else { return nil }
         let digits = value.replacingOccurrences(of: ":", with: "")
-        guard value.count == 4 || (value.count == 5 && value[value.index(value.startIndex, offsetBy: 2)] == ":"),
-              digits.count == 4, digits.utf8.allSatisfy({ (48 ... 57).contains($0) }),
-              let hour = Int(digits.prefix(2)), let minute = Int(digits.suffix(2)),
+        let hourDigits = digits.count <= 2 ? digits : String(digits.dropLast(2))
+        let minuteDigits = digits.count <= 2 ? "00" : String(digits.suffix(2))
+        guard let hour = Int(hourDigits), let minute = Int(minuteDigits),
               (0 ... 23).contains(hour), (0 ... 59).contains(minute)
         else { return nil }
         self.hour = hour

@@ -3,11 +3,16 @@ import Testing
 @testable import WorktimeApplication
 
 struct WorktimeClockInputTests {
-    @Test func `clock input accepts canonical 24 hour forms only`() throws {
-        #expect(WorktimeClockInput("09:30")?.formatted == "09:30")
-        #expect(WorktimeClockInput("1800")?.formatted == "18:00")
-        #expect(WorktimeClockInput(" 00:00 ")?.formatted == "00:00")
-        for invalid in ["9:30", "24:00", "12:60", "12:3", "1:23:4", "abcd", "１８００", "1e03"] {
+    @Test func `clock input accepts compact and fullwidth 24 hour forms`() {
+        for input in ["09:30", "9:30", "0930", "930", "９：３０", "９３０"] {
+            #expect(WorktimeClockInput(input)?.formatted == "09:30")
+        }
+        for input in ["18", "１８", "1800", "１８００", "18:00", " 18:00 "] {
+            #expect(WorktimeClockInput(input)?.formatted == "18:00")
+        }
+        #expect(WorktimeClockInput("0")?.formatted == "00:00")
+        #expect(WorktimeClockInput("23:59")?.formatted == "23:59")
+        for invalid in ["24:00", "24", "12:60", "12:3", "1:23:4", "abcd", "1e03", "", "-1", "99", "9 30"] {
             #expect(WorktimeClockInput(invalid) == nil)
         }
     }

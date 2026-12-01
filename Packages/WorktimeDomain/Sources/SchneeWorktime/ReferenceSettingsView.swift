@@ -29,7 +29,9 @@
         @AppStorage("referenceOccurrence") private var occurrence = "unset"
         @State private var typedTime = ""
 
-        private var savedTime: String { String(format: "%02d:%02d", hour, minute) }
+        private var savedTime: String {
+            String(format: "%02d:%02d", hour, minute)
+        }
 
         var body: some View {
             VStack(alignment: .leading) {
@@ -45,7 +47,7 @@
                             .disabled(WorktimeClockInput(typedTime) == nil)
                     }
                     if !typedTime.isEmpty, WorktimeClockInput(typedTime) == nil {
-                        Text("HH:mm または HHmm で入力してください。").font(.caption).foregroundStyle(.orange)
+                        Text("9:30、930、10 などの24時間形式で入力してください。").font(.caption).foregroundStyle(.orange)
                     }
                     Button("18:00に戻す") {
                         hour = 18
