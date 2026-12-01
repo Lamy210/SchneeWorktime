@@ -10,6 +10,7 @@
         let targetMinutes: Int
         let restMinutes: Int
         @State private var start = Date()
+        @State private var pendingTimeInput = false
         @State private var proposal: RetrospectiveStartProposal?
         @State private var expected: JournalV2WorkActionContext?
         @State private var notice: String?
@@ -29,12 +30,12 @@
 
         var body: some View {
             DisclosureGroup("時刻を指定して勤務開始") {
-                WorktimeDateTimeField(title: "始業日時", date: $start)
+                WorktimeDateTimeField(title: "始業日時", date: $start, pendingInput: $pendingTimeInput)
                 Text("勤務条件は「次回の勤務設定」を使用します。").font(.caption)
                 Text("過去の勤務は観測事実ではなく、利用者による明示的な申告です。現在のタイムゾーンで始業日時を解釈します。")
                     .font(.caption)
                 Button("記録内容を確認") { prepare() }
-                    .disabled(!model.schemaTwoRetrospectiveStartEnabled || profile == nil)
+                    .disabled(!model.schemaTwoRetrospectiveStartEnabled || profile == nil || pendingTimeInput)
                 if let proposal {
                     confirmation(proposal)
                 }
@@ -43,6 +44,7 @@
                 }
             }
             .onChange(of: start) { _, _ in reset() }
+            .onChange(of: pendingTimeInput) { _, _ in reset() }
             .onChange(of: targetMinutes) { _, _ in reset() }
             .onChange(of: restMinutes) { _, _ in reset() }
             .onChange(of: model.schemaTwoActionContext) { _, newer in
@@ -70,7 +72,7 @@
                 Text("始業から保存時点まで休憩・中断なしで勤務した場合にだけ確定してください。")
                     .font(.caption)
                 Button("申告した勤務実績を確定") { commit(value) }
-                    .disabled(!model.schemaTwoRetrospectiveStartEnabled ||
+                    .disabled(!model.schemaTwoRetrospectiveStartEnabled || pendingTimeInput ||
                         expected != model.schemaTwoActionContext ||
                         selectedInstant != value.startedAt)
                 Button("候補をキャンセル") { reset() }
@@ -79,7 +81,7 @@
 
         private func prepare() {
             reset()
-            guard let context = model.schemaTwoActionContext, let instant = selectedInstant
+            guard !pendingTimeInput, let context = model.schemaTwoActionContext, let instant = selectedInstant
             else {
                 notice = "日時と勤務開始設定を確認してください。"
                 return
@@ -99,7 +101,7 @@
         }
 
         private func commit(_ value: RetrospectiveStartProposal) {
-            guard let context = expected,
+            guard !pendingTimeInput, let context = expected,
                   context == model.schemaTwoActionContext, selectedInstant == value.startedAt,
                   let captured = try? capturedProfile(at: value.startedAt),
                   captured == value.preview.day.profile

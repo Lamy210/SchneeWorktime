@@ -12,6 +12,7 @@
         var onSaved: (() -> Void)?
         @State private var editingStart = true
         @State private var minutes = ""
+        @State private var pendingTimeInput = false
         @State private var unit: WorktimeSummaryUnit = .day
         @State private var proposal: JournalV2ConfirmedClockBoundary?
         @State private var notice: String?
@@ -27,7 +28,7 @@
         }
 
         private var intent: JournalV2ClockBoundaryIntent? {
-            guard let original, let offset = Int64(minutes),
+            guard !pendingTimeInput, let original, let offset = Int64(minutes),
                   offset != 0, (-1440 ... 1440).contains(offset)
             else { return nil }
             let (new, overflow) = original.addingReportingOverflow(offset * 60)
@@ -64,6 +65,7 @@
                     proposal = nil
                 }
                 .onChange(of: minutes) { _, _ in proposal = nil }
+                .onChange(of: pendingTimeInput) { _, _ in proposal = nil }
                 .onChange(of: unit) { _, _ in proposal = nil }
                 .onChange(of: day) { _, _ in proposal = nil }
             }
@@ -72,7 +74,7 @@
         private func editor(_ original: Int64) -> some View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("元の時刻：\(label(original))")
-                WorktimeBoundaryTimeField(original: original, minutes: $minutes)
+                WorktimeBoundaryTimeField(original: original, minutes: $minutes, pendingInput: $pendingTimeInput)
                 if editingStart {
                     Picker("集計確認の単位", selection: $unit) {
                         Text("日").tag(WorktimeSummaryUnit.day)

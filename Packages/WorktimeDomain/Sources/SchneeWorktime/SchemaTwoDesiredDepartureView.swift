@@ -9,6 +9,7 @@
     struct SchemaTwoDesiredDepartureView: View {
         @ObservedObject var model: DesktopModel
         @State private var candidate = Date().addingTimeInterval(3600)
+        @State private var pendingTimeInput = false
         @State private var proposal: JournalV2DesiredDepartureProposal?
         @State private var expected: JournalV2WorkActionContext?
         @State private var warningAcknowledged = false
@@ -22,8 +23,9 @@
                     .font(.caption)
                 if let glance = model.schemaTwoWorkGlance, glance.day.state != .ended {
                     DesiredDepartureStatusView(glance: glance)
-                    WorktimeDateTimeField(title: "希望退勤日時", date: $candidate)
+                    WorktimeDateTimeField(title: "希望退勤日時", date: $candidate, pendingInput: $pendingTimeInput)
                     Button("希望時刻を確認") { preview() }
+                        .disabled(pendingTimeInput)
                     if let proposal {
                         confirmation(proposal)
                     }
@@ -52,6 +54,7 @@
                 }
             }
             .onChange(of: candidate) { _, _ in reset() }
+            .onChange(of: pendingTimeInput) { _, _ in reset() }
         }
 
         private func confirmation(_ value: JournalV2DesiredDepartureProposal) -> some View {
@@ -79,7 +82,7 @@
         private func preview() {
             reset()
             notice = nil
-            guard let expected = model.schemaTwoActionContext,
+            guard !pendingTimeInput, let expected = model.schemaTwoActionContext,
                   let instant = Int64(exactly: (candidate.timeIntervalSince1970 / 60).rounded(.down) * 60)
             else {
                 notice = "勤務記録と希望日時を確認してください。"
@@ -94,7 +97,7 @@
         }
 
         private func commit(_ value: JournalV2DesiredDepartureProposal) {
-            guard let context = expected,
+            guard !pendingTimeInput, let context = expected,
                   model.schemaTwoActionContext?.permitsRoutineObservation(since: context) == true,
                   Int64(exactly: (candidate.timeIntervalSince1970 / 60).rounded(.down) * 60) ==
                   value.assessment.scenario.candidate

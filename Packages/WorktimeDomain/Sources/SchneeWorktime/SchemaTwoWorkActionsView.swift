@@ -175,7 +175,7 @@
 
         private var nextDaySettings: some View {
             DisclosureGroup("次回の勤務設定") {
-                Text("次の勤務開始時に適用。現在と過去の勤務実績は変更しません。").font(.caption)
+                Text("次の勤務開始時に適用。設定ボタンで反映した値を使用します。").font(.caption)
                 WorktimeDurationSetting(title: "実働目標", value: $targetMinutes, range: NextDaySettings.targetRange)
                 WorktimeDurationSetting(title: "標準休憩", value: $restMinutes, range: NextDaySettings.restRange)
                 if !validProfile {
