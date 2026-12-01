@@ -30,7 +30,7 @@
         private var panelContents: some View {
             VStack(alignment: .leading, spacing: 8) {
                 if model.schemaTwoWorkSession != nil {
-                    SchemaTwoWorkActionsView(model: model)
+                    SchemaTwoWorkActionsView(model: model, compact: mode == .compact)
                 } else if model.ready, let glance = model.glance {
                     let countdown = DepartureCountdown(goal: glance.forecast.goal, observedAt: glance.observedAt)
                     Text(countdown.menuTitle)
