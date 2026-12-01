@@ -59,7 +59,10 @@
                     }
                 }
                 .disabled(!model.schemaTwoReviewEnabled)
-                .onChange(of: editingStart) { _, _ in proposal = nil }
+                .onChange(of: editingStart) { _, _ in
+                    minutes = ""
+                    proposal = nil
+                }
                 .onChange(of: minutes) { _, _ in proposal = nil }
                 .onChange(of: unit) { _, _ in proposal = nil }
                 .onChange(of: day) { _, _ in proposal = nil }
@@ -69,7 +72,7 @@
         private func editor(_ original: Int64) -> some View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("元の時刻：\(label(original))")
-                TextField("変更分（分、前倒しは負数）", text: $minutes)
+                WorktimeBoundaryTimeField(original: original, minutes: $minutes)
                 if editingStart {
                     Picker("集計確認の単位", selection: $unit) {
                         Text("日").tag(WorktimeSummaryUnit.day)

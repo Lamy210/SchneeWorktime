@@ -22,10 +22,7 @@
                     .font(.caption)
                 if let glance = model.schemaTwoWorkGlance, glance.day.state != .ended {
                     DesiredDepartureStatusView(glance: glance)
-                    DatePicker(
-                        "希望退勤日時", selection: $candidate,
-                        displayedComponents: [.date, .hourAndMinute]
-                    )
+                    WorktimeDateTimeField(title: "希望退勤日時", date: $candidate)
                     Button("希望時刻を確認") { preview() }
                     if let proposal {
                         confirmation(proposal)

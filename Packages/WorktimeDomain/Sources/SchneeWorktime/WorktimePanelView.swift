@@ -10,6 +10,7 @@
         @ObservedObject var model: DesktopModel
         let repairPlacement: () -> Void
         @AppStorage("worktimePanelDisplayMode") private var storedMode = PanelDisplayMode.detailed.rawValue
+        @AppStorage("worktimeAppearance") private var appearance = "system"
 
         private var mode: PanelDisplayMode {
             PanelDisplayMode(storedValue: storedMode)
@@ -20,6 +21,7 @@
                 panelContents
             }
             .background(.regularMaterial)
+            .preferredColorScheme(WorktimeAppearance.colorScheme(appearance))
             .onReceive(NotificationCenter.default.publisher(
                 for: NSApplication.didChangeScreenParametersNotification
             )) { _ in
@@ -30,7 +32,9 @@
         private var panelContents: some View {
             VStack(alignment: .leading, spacing: 8) {
                 if model.schemaTwoWorkSession != nil {
-                    SchemaTwoWorkActionsView(model: model, compact: mode == .compact)
+                    SchemaTwoDashboardHeader(glance: model.schemaTwoWorkGlance, compact: mode == .compact)
+                    Text("打刻・設定はメニューバーの時計から操作してください。")
+                        .font(.caption).foregroundStyle(.secondary)
                 } else if model.ready, let glance = model.glance {
                     let countdown = DepartureCountdown(goal: glance.forecast.goal, observedAt: glance.observedAt)
                     Text(countdown.menuTitle)

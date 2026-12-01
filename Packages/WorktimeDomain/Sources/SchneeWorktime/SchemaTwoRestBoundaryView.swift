@@ -47,7 +47,9 @@
                             Text(label(value)).tag(Optional(value))
                         }
                     }
-                    TextField("変更分（分、前倒しは負数）", text: $minutes)
+                    if let selected {
+                        WorktimeBoundaryTimeField(original: selected, minutes: $minutes)
+                    }
                     Text("±1440分以内。元の秒は維持し、隣接する区間だけ変更します。")
                         .font(.caption)
                     Button("訂正案を確認") { prepare() }
@@ -60,7 +62,10 @@
                     }
                 }
                 .disabled(!model.schemaTwoReviewEnabled)
-                .onChange(of: selected) { _, _ in proposal = nil }
+                .onChange(of: selected) { _, _ in
+                    minutes = ""
+                    proposal = nil
+                }
                 .onChange(of: minutes) { _, _ in proposal = nil }
                 .onChange(of: day) { _, _ in
                     proposal = nil

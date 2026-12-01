@@ -43,6 +43,7 @@
             let day = selected.glance.day
             return VStack(alignment: .leading, spacing: 8) {
                 Text("選択中：\(label(day.intervals.first?.start ?? 0))").font(.headline)
+                WorktimeRecordTimeline(glance: selected.glance)
                 SchemaTwoHistoricalGapEditor(model: model, historical: selected, onSaved: didSave)
                 SchemaTwoRestBoundaryView(
                     model: model, day: day, boundary: .start, historical: selected, onSaved: didSave
@@ -72,7 +73,9 @@
                 }
                 ForEach(page.rows) { row in
                     if row.id != model.schemaTwoActionContext?.day?.id {
-                        Button("\(label(row.startedAt)) の勤務日を選択") { select(row.id, page: page) }
+                        WorktimeHistoryCard(row: row)
+                        Button("この勤務日を訂正") { select(row.id, page: page) }
+                            .accessibilityLabel("\(label(row.startedAt)) の勤務日を訂正")
                     }
                 }
             }

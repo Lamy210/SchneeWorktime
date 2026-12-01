@@ -7,6 +7,7 @@
     struct SchneeWorktimeApp: App {
         @StateObject private var model = DesktopModel()
         @StateObject private var panel = WorktimePanelCoordinator()
+        @AppStorage("worktimeAppearance") private var appearance = "system"
 
         var body: some Scene {
             MenuBarExtra {
@@ -29,6 +30,11 @@
                                     }
                                 }
                             }
+                            Picker("外観", selection: $appearance) {
+                                Text("システム").tag("system")
+                                Text("ライト").tag("light")
+                                Text("ダーク").tag("dark")
+                            }
                             Button("表示位置をリセット") { panel.resetPosition() }
                         }
                     }
@@ -36,6 +42,7 @@
                     Divider()
                     WorktimeMenu(model: model)
                 }
+                .preferredColorScheme(WorktimeAppearance.colorScheme(appearance))
             } label: {
                 Label(menuTitle, systemImage: "clock")
                     .monospacedDigit()

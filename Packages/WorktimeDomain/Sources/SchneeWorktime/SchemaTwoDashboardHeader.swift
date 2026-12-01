@@ -20,10 +20,17 @@
                     Text("目標まで：\(rangeLabel(summary.remaining))")
                         .font(.caption.monospacedDigit())
                     if !compact {
+                        ProgressView(value: Double(min(summary.worked.lowerBound, summary.target)),
+                                     total: Double(summary.target))
+                            .accessibilityLabel("確認済み実働の目標達成率")
+                            .accessibilityValue(rangeLabel(summary.worked) + " / " +
+                                DepartureCountdown.duration(summary.target))
+                    }
+                    if !compact {
                         restContent(summary)
-                        DepartureCountdownView(
-                            countdown: DepartureCountdown(goal: summary.goal, observedAt: glance.observedAt)
-                        )
+                        if let start = glance.day.intervals.first?.start {
+                            Text("始業実績：\(timeLabel(start))").font(.caption)
+                        }
                     }
                     if summary.needsReview {
                         Label("要確認区間あり・実働は範囲で表示", systemImage: "exclamationmark.triangle")

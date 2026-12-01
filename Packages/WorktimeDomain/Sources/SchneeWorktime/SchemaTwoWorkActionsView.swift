@@ -82,9 +82,15 @@
                 }
                 SchemaTwoDesiredDepartureView(model: model)
                 SchemaTwoReminderSettingsView(model: model)
+                if let glance = model.schemaTwoWorkGlance, glance.day.state != .ended {
+                    nextDaySettings
+                }
             }
             DisclosureGroup("履歴・訂正・エクスポート") {
                 WorktimeSummaryView(model: model)
+                if let glance = model.schemaTwoWorkGlance {
+                    WorktimeRecordTimeline(glance: glance)
+                }
                 restBoundaryControls
                 clockBoundaryControls
                 SchemaTwoHistoricalReviewView(model: model)
@@ -168,14 +174,12 @@
         }
 
         private var nextDaySettings: some View {
-            DisclosureGroup("次の勤務日の設定") {
-                if validProfile {
-                    Stepper("実働目標：\(targetMinutes)分", value: $targetMinutes,
-                            in: NextDaySettings.targetRange, step: 5)
-                    Stepper("標準休憩：\(restMinutes)分", value: $restMinutes,
-                            in: NextDaySettings.restRange, step: 5)
-                } else {
-                    Text("設定値が無効です。既定値に戻してください。").font(.caption)
+            DisclosureGroup("次回の勤務設定") {
+                Text("次の勤務開始時に適用。現在と過去の勤務実績は変更しません。").font(.caption)
+                WorktimeDurationSetting(title: "実働目標", value: $targetMinutes, range: NextDaySettings.targetRange)
+                WorktimeDurationSetting(title: "標準休憩", value: $restMinutes, range: NextDaySettings.restRange)
+                if !validProfile {
+                    Text("設定値が範囲外です。勤務開始前に修正してください。").font(.caption)
                 }
                 ReferenceSettingsView()
                 Button("既定値に戻す") {
