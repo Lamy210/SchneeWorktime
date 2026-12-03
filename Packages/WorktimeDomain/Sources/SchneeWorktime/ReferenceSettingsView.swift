@@ -35,13 +35,13 @@
 
         var body: some View {
             VStack(alignment: .leading) {
-                Toggle("参考終業時刻を使用", isOn: $enabled)
+                Toggle("定時を設定する", isOn: $enabled)
                 if enabled {
-                    Text("設定済みの定時（参考）：\(savedTime)").font(.headline.monospacedDigit())
+                    Text("定時：\(savedTime)").font(.headline.monospacedDigit())
                     HStack {
                         TextField("18:00", text: $typedTime)
                             .textFieldStyle(.roundedBorder)
-                            .accessibilityLabel("参考定時の24時間入力")
+                            .accessibilityLabel("定時の24時間入力")
                             .onSubmit { applyTime() }
                         Button("設定") { applyTime() }
                             .disabled(WorktimeClockInput(typedTime) == nil)
@@ -54,7 +54,7 @@
                         minute = 0
                         typedTime = ""
                     }
-                    Picker("参考終業の日付", selection: $offset) {
+                    Picker("定時の日付", selection: $offset) {
                         Text("勤務開始日").tag(0)
                         Text("勤務開始日の翌日").tag(1)
                     }

@@ -103,7 +103,7 @@
 
         @ViewBuilder
         private var backupControls: some View {
-            Button("schema-2全履歴をJSONでバックアップ") {
+            Button("全勤務履歴をバックアップ（JSON）") {
                 model.chooseSchemaTwoBackupDestination()
             }
             .disabled(model.choosingBackupDestination || model.schemaTwoWorkBusy)
@@ -166,7 +166,7 @@
                     .disabled(!expected.canOpenWorkday || !validProfile)
                 nextDaySettings
                     .disabled(pending != nil)
-                Text("参考終業の設定は次の勤務開始時に固定されます。")
+                Text("定時の設定は次回の勤務開始時に適用されます。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 SchemaTwoRetrospectiveStartView(model: model, targetMinutes: targetMinutes, restMinutes: restMinutes)
@@ -192,7 +192,7 @@
         @ViewBuilder
         private var capacityWarning: some View {
             if let capacity = model.schemaTwoWorkSession?.journalCapacity, capacity.shouldWarn {
-                Text("Journal残り：\(capacity.remainingEvents)件／\(capacity.remainingBytes ?? 0) bytes")
+                Text("保存容量の残り：\(capacity.remainingEvents)件／\(capacity.remainingBytes ?? 0) bytes")
                     .font(.caption).foregroundStyle(.orange)
                 Text("履歴を保全してください。退勤用の予約枠では一部操作を制限します。").font(.caption)
             }

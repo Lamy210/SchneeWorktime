@@ -39,7 +39,7 @@
             let current = isCurrent(value)
             return VStack(alignment: .leading, spacing: 6) {
                 Text(periodLabel(value.period)).font(.headline)
-                Text("タイムゾーン：\(value.period.timeZoneID) · revision \(value.version.revision)")
+                Text("タイムゾーン：\(value.period.timeZoneID)")
                     .font(.caption)
                 Text("読込：\(dateLabel(value.loadedAt, zone: value.period.timeZoneID, includeTime: true))")
                     .font(.caption)

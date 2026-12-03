@@ -44,11 +44,7 @@
                     VStack(alignment: .leading, spacing: 3) {
                         Label(kindLabel(interval.kind), systemImage: kindIcon(interval.kind))
                         Text("\(time(interval.start)) 〜 \(interval.end.map(time) ?? "継続中")").monospacedDigit()
-                        if interval.kind == .work,
-                           glance.reviewableGaps.contains(where: {
-                               $0.start < (interval.end ?? glance.observedAt) && $0.end > interval.start
-                           })
-                        {
+                        if containsUnconfirmedWork(interval) {
                             Text("要確認時間を含む勤務区間").foregroundStyle(.orange)
                         }
                     }
@@ -59,6 +55,13 @@
                     Label("要確認：\(time(gap.start)) 〜 \(time(gap.end))", systemImage: "exclamationmark.triangle")
                         .font(.caption).foregroundStyle(.orange)
                 }
+            }
+        }
+
+        private func containsUnconfirmedWork(_ interval: RecordedInterval) -> Bool {
+            guard interval.kind == .work else { return false }
+            return glance.reviewableGaps.contains {
+                $0.start < (interval.end ?? glance.observedAt) && $0.end > interval.start
             }
         }
 

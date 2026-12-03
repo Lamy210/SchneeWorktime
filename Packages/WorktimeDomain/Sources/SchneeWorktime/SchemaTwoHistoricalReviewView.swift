@@ -13,8 +13,8 @@
         @State private var notice: String?
 
         var body: some View {
-            DisclosureGroup("過去勤務日の訂正（schema-2）") {
-                Text("終了済みの過去勤務日の要確認区間・休憩・始業・終業を訂正できます。最新勤務日は通常の勤務画面から操作します。")
+            DisclosureGroup("過去の勤務記録を編集") {
+                Text("終了済みの要確認の時間帯・休憩・始業・終業を訂正できます。最新勤務日は通常の勤務画面から操作します。")
                     .font(.caption)
                 Button("最新の履歴を読み込む") { reload() }
                 if let history {
@@ -121,7 +121,7 @@
 
         var body: some View {
             VStack(alignment: .leading, spacing: 5) {
-                Text("過去勤務日の要確認区間").font(.headline)
+                Text("要確認の時間帯").font(.headline)
                 if historical.glance.reviewableGaps.isEmpty {
                     Text("要確認区間はありません。").font(.caption)
                 } else {
