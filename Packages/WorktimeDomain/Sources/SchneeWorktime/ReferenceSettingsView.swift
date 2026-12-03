@@ -27,7 +27,7 @@
         @AppStorage("referenceMinute") private var minute = 0
         @AppStorage("referenceDayOffset") private var offset = 0
         @AppStorage("referenceOccurrence") private var occurrence = "unset"
-        @State private var typedTime = ""
+        @Binding var typedTime: String
 
         private var savedTime: String {
             String(format: "%02d:%02d", hour, minute)
@@ -36,14 +36,17 @@
         var body: some View {
             VStack(alignment: .leading) {
                 Toggle("定時を設定する", isOn: $enabled)
+                    .onChange(of: enabled) { _, newValue in
+                        if !newValue { typedTime = "" }
+                    }
                 if enabled {
                     Text("定時：\(savedTime)").font(.headline.monospacedDigit())
                     HStack {
-                        TextField("18:00", text: $typedTime)
+                        TextField(savedTime, text: $typedTime)
                             .textFieldStyle(.roundedBorder)
                             .accessibilityLabel("定時の24時間入力")
                             .onSubmit { applyTime() }
-                        Button("設定") { applyTime() }
+                        Button("反映") { applyTime() }
                             .disabled(WorktimeClockInput(typedTime) == nil)
                     }
                     if !typedTime.isEmpty, WorktimeClockInput(typedTime) == nil {

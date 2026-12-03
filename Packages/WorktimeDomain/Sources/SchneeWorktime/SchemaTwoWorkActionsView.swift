@@ -10,6 +10,9 @@
         var compact = false
         @AppStorage("nextDayTargetMinutes") private var targetMinutes = 420
         @AppStorage("nextDayRestMinutes") private var restMinutes = 60
+        @State private var targetDraft = ""
+        @State private var restDraft = ""
+        @State private var referenceDraft = ""
         @State private var pending: Action?
         @State private var context: JournalV2WorkActionContext?
         @State private var pendingSettings: JournalV2ClockInSettings?
@@ -25,8 +28,12 @@
             model.schemaTwoWorkSession?.journalCapacity.isExitReserve == true
         }
 
+        private var hasUnappliedSettings: Bool {
+            !targetDraft.isEmpty || !restDraft.isEmpty || !referenceDraft.isEmpty
+        }
+
         private var validProfile: Bool {
-            NextDaySettings.targetRange.contains(targetMinutes) &&
+            !hasUnappliedSettings && NextDaySettings.targetRange.contains(targetMinutes) &&
                 NextDaySettings.restRange.contains(restMinutes)
         }
 
@@ -164,35 +171,54 @@
                 Button("勤務開始") { prepare(.clockIn, context: expected) }
                     .buttonStyle(.borderedProminent)
                     .disabled(!expected.canOpenWorkday || !validProfile)
+                if hasUnappliedSettings {
+                    Text("勤務設定を反映するか、入力を取り消してください。")
+                        .font(.caption).foregroundStyle(.orange)
+                }
                 nextDaySettings
                     .disabled(pending != nil)
                 Text("定時の設定は次回の勤務開始時に適用されます。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 SchemaTwoRetrospectiveStartView(model: model, targetMinutes: targetMinutes, restMinutes: restMinutes)
+                    .disabled(hasUnappliedSettings || pending != nil)
             }
         }
 
         private var nextDaySettings: some View {
             DisclosureGroup("次回の勤務設定") {
                 Text("次の勤務開始時に適用。設定ボタンで反映した値を使用します。").font(.caption)
-                WorktimeDurationSetting(title: "実働目標", value: $targetMinutes, range: NextDaySettings.targetRange)
-                WorktimeDurationSetting(title: "標準休憩", value: $restMinutes, range: NextDaySettings.restRange)
-                if !validProfile {
+                WorktimeDurationSetting(
+                    title: "実働目標", value: $targetMinutes, range: NextDaySettings.targetRange, typed: $targetDraft
+                )
+                WorktimeDurationSetting(
+                    title: "標準休憩", value: $restMinutes, range: NextDaySettings.restRange, typed: $restDraft
+                )
+                if !validProfile, !hasUnappliedSettings {
                     Text("設定値が範囲外です。勤務開始前に修正してください。").font(.caption)
                 }
-                ReferenceSettingsView()
-                Button("既定値に戻す") {
+                ReferenceSettingsView(typedTime: $referenceDraft)
+                if hasUnappliedSettings {
+                    Button("未反映の入力を取り消す") { clearSettingsDrafts() }
+                }
+                Button("実働・休憩を既定値に戻す") {
                     targetMinutes = 420
                     restMinutes = 60
+                    clearSettingsDrafts()
                 }
             }
+        }
+
+        private func clearSettingsDrafts() {
+            targetDraft = ""
+            restDraft = ""
+            referenceDraft = ""
         }
 
         @ViewBuilder
         private var capacityWarning: some View {
             if let capacity = model.schemaTwoWorkSession?.journalCapacity, capacity.shouldWarn {
-                Text("保存容量の残り：\(capacity.remainingEvents)件／\(capacity.remainingBytes ?? 0) bytes")
+                Text("保存できる記録の件数が残り少なくなっています。")
                     .font(.caption).foregroundStyle(.orange)
                 Text("履歴を保全してください。退勤用の予約枠では一部操作を制限します。").font(.caption)
             }

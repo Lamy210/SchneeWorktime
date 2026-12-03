@@ -14,7 +14,7 @@
 
         var body: some View {
             DisclosureGroup("過去の勤務記録を編集") {
-                Text("終了済みの要確認の時間帯・休憩・始業・終業を訂正できます。最新勤務日は通常の勤務画面から操作します。")
+                Text("終了済みの勤務記録の要確認時間・休憩・始業・終業を編集できます。最新勤務日は通常の勤務画面から操作します。")
                     .font(.caption)
                 Button("最新の履歴を読み込む") { reload() }
                 if let history {

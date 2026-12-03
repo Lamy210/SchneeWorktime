@@ -5,7 +5,7 @@
         let title: String
         @Binding var value: Int
         let range: ClosedRange<Int>
-        @State private var typed = ""
+        @Binding var typed: String
 
         var body: some View {
             VStack(alignment: .leading, spacing: 4) {
@@ -15,11 +15,11 @@
                     Text("\(value / 60)時間\(value % 60)分").monospacedDigit()
                 }
                 HStack {
-                    TextField(title + "（分）", text: $typed)
+                    TextField("\(value)", text: $typed)
                         .textFieldStyle(.roundedBorder)
                         .accessibilityLabel(title + "の分数")
                         .onSubmit { apply() }
-                    Button("設定") { apply() }
+                    Button("反映") { apply() }
                         .disabled(parsed == nil)
                     if range.contains(value) {
                         Stepper(title, value: $value, in: range, step: 5).labelsHidden()
