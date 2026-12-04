@@ -318,7 +318,6 @@
             }
             model.performSchemaTwoWork(command, matching: expected, clockInSettings: pendingSettings)
         }
-
     }
 
     private extension SchemaTwoWorkActionsView {
