@@ -7,16 +7,17 @@
     @MainActor
     struct SchemaTwoHistoricalReviewView: View {
         @ObservedObject var model: DesktopModel
+        @State private var expanded = false
         @State private var history: WorktimeHistory?
         @State private var historical: HistoricalReviewContext?
         @State private var selectionID = UUID()
         @State private var notice: String?
 
         var body: some View {
-            DisclosureGroup("過去の勤務記録を編集") {
+            DisclosureGroup("過去の勤務記録を編集", isExpanded: $expanded) {
                 Text("終了済みの勤務記録の要確認時間・休憩・始業・終業を編集できます。最新勤務日は通常の勤務画面から操作します。")
                     .font(.caption)
-                Button("最新の履歴を読み込む") { reload() }
+                Button("履歴を更新") { reload() }
                 if let history {
                     if model.schemaTwoWorkSession?.isCurrent(history) == true {
                         page(history)
@@ -34,6 +35,11 @@
                 }
             }
             .disabled(!model.schemaTwoReviewEnabled)
+            .onChange(of: expanded) { _, open in
+                if open, model.schemaTwoReviewEnabled {
+                    reload()
+                }
+            }
             .onChange(of: model.schemaTwoActionContext?.version) { _, _ in
                 historical = nil
             }
