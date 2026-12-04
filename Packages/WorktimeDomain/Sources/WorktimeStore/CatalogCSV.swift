@@ -35,6 +35,14 @@ public enum CatalogCSV {
                 try append(fields + ["", "", "", epoch, revision], to: &data)
             }
         }
+        for audit in catalog.manualAttendanceAudit {
+            let fields = [
+                "manual_attendance", audit.dayID.uuidString, "", "", "",
+                String(audit.startedAt), String(audit.endedAt), "", "",
+                String(audit.revision), "", String(audit.registeredAt), epoch, revision
+            ]
+            try append(fields, to: &data)
+        }
         for audit in catalog.reviewAudit {
             let review = audit.review
             let recordType = switch audit.origin {
