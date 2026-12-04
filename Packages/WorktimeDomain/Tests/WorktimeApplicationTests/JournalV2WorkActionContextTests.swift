@@ -273,6 +273,42 @@ struct JournalV2WorkActionContextTests {
         }
     }
 
+    @Test func `resume preserves day identity and excludes time after clock out`() throws {
+        try fixture { url in
+            var current = try JournalV2WorktimeController(
+                url: url, createIfMissing: true, requireNew: true, sample: sample(100)
+            )
+            let id = UUID()
+            _ = try current.performConfirmed(
+                .clockIn(id: id, profile: WorkdayProfile()),
+                matching: current.workActionContext, sample: sample(100)
+            )
+            _ = try current.performConfirmed(
+                .clockOut(confirmBreak: false), matching: current.workActionContext, sample: sample(110)
+            )
+            let displayed = current.workActionContext
+            let resumed = try current.performConfirmedAfterRoutineObservation(
+                .resume(id: id), matching: displayed, sample: sample(120)
+            )
+            #expect(resumed?.day.id == id)
+            #expect(resumed?.day.state == .working)
+            #expect(resumed?.snapshot.bounds.lower == 10)
+            #expect(current.checkpoint?.observedAt == 120)
+            #expect(throws: JournalV2WorkActionError.staleContext) {
+                try current.performConfirmedAfterRoutineObservation(
+                    .resume(id: id), matching: displayed, sample: sample(121)
+                )
+            }
+            let ended = try current.performConfirmed(
+                .clockOut(confirmBreak: false), matching: current.workActionContext, sample: sample(130)
+            )
+            #expect(ended?.snapshot.bounds.lower == 20)
+            let saved = try JournalV2Repository(url: url).load(now: 130)
+            #expect(saved.catalog.days.count == 1)
+            #expect(saved.catalog.days.last?.id == id)
+        }
+    }
+
     @Test func `invalid initial transition is rejected without creating a journal event`() throws {
         try fixture { url in
             var current = try JournalV2WorktimeController(

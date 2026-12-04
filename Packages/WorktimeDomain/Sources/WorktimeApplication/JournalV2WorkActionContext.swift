@@ -82,7 +82,7 @@ public extension JournalV2WorktimeController {
         }
         _ = try repository.revalidate(session, now: sample.wall)
         let hasCapacity = switch command {
-        case .clockIn: expected.canOpenWorkday
+        case .clockIn, .resume: expected.canOpenWorkday
         default: expected.canAppend
         }
         guard hasCapacity else {

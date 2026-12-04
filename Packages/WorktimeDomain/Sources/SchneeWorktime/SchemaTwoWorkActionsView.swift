@@ -21,7 +21,7 @@
         @State private var confirmationNotice: String?
 
         private enum Action {
-            case clockIn, startBreak, endBreak, clockOut
+            case clockIn, clockOut, resume
         }
 
         private var exitReserve: Bool {
@@ -148,43 +148,6 @@
             }
         }
 
-        @ViewBuilder
-        private func actions(_ expected: JournalV2WorkActionContext) -> some View {
-            if let day = expected.day, day.state != .ended {
-                switch day.state {
-                case .working:
-                    Button("休憩開始") { prepare(.startBreak, context: expected) }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(!expected.canAppend || exitReserve)
-                    Button("退勤") { prepare(.clockOut, context: expected) }
-                        .disabled(!expected.canAppend)
-                case .onBreak:
-                    Button("休憩終了") { prepare(.endBreak, context: expected) }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(!expected.canAppend || exitReserve)
-                    Button("休憩を終了して退勤") { prepare(.clockOut, context: expected) }
-                        .disabled(!expected.canAppend)
-                case .ended:
-                    EmptyView()
-                }
-            } else {
-                Button("勤務開始") { prepare(.clockIn, context: expected) }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(!expected.canOpenWorkday || !validProfile)
-                if hasUnappliedSettings {
-                    Text("勤務設定を反映するか、入力を取り消してください。")
-                        .font(.caption).foregroundStyle(.orange)
-                }
-                nextDaySettings
-                    .disabled(pending != nil)
-                Text("定時の設定は次回の勤務開始時に適用されます。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                SchemaTwoRetrospectiveStartView(model: model, targetMinutes: targetMinutes, restMinutes: restMinutes)
-                    .disabled(hasUnappliedSettings || pending != nil)
-            }
-        }
-
         private var nextDaySettings: some View {
             DisclosureGroup("次回の勤務設定") {
                 Text("次の勤務開始時に適用。設定ボタンで反映した値を使用します。").font(.caption)
@@ -230,6 +193,10 @@
                 if let pendingSettings {
                     Text("勤務開始時の参考設定：\(referenceLabel(pendingSettings))").font(.caption)
                 }
+                if case .resume = action {
+                    Text(resumeLabel(expected)).font(.caption)
+                    Text("直前の退勤から再開までの時間は実働に含めません。").font(.caption)
+                }
                 Text("確定時の時刻を記録します。休憩中の退勤は休憩終了も伴います。")
                     .font(.caption)
                 if model.schemaTwoActionContext?.permitsRoutineObservation(since: expected) != true {
@@ -252,8 +219,7 @@
         private func actionLabel(_ action: Action) -> String {
             switch action {
             case .clockIn: "勤務開始"
-            case .startBreak: "休憩開始"
-            case .endBreak: "休憩終了"
+            case .resume: "直前の勤務を再開"
             case .clockOut: "退勤"
             }
         }
@@ -309,10 +275,12 @@
                     return
                 }
                 command = .clockIn(id: UUID(), profile: pendingSettings.profile)
-            case .startBreak:
-                command = .startBreak
-            case .endBreak:
-                command = .endBreak
+            case .resume:
+                guard let day = expected.day, day.state == .ended, expected.canOpenWorkday else {
+                    model.schemaTwoWorkNotice = "再開できる勤務記録がありません。"
+                    return
+                }
+                command = .resume(id: day.id)
             case .clockOut:
                 command = .clockOut(confirmBreak: expected.day?.state == .onBreak)
             }
@@ -321,6 +289,58 @@
     }
 
     private extension SchemaTwoWorkActionsView {
+        @ViewBuilder
+        func actions(_ expected: JournalV2WorkActionContext) -> some View {
+            if let day = expected.day, day.state != .ended {
+                switch day.state {
+                case .working:
+                    Button("休憩開始") { performBreak(.startBreak, matching: expected) }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(!expected.canAppend || exitReserve || pending != nil)
+                    Button("退勤") { prepare(.clockOut, context: expected) }
+                        .disabled(!expected.canAppend || pending != nil)
+                case .onBreak:
+                    Button("休憩終了") { performBreak(.endBreak, matching: expected) }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(!expected.canAppend || exitReserve || pending != nil)
+                    Button("休憩を終了して退勤") { prepare(.clockOut, context: expected) }
+                        .disabled(!expected.canAppend || pending != nil)
+                case .ended:
+                    EmptyView()
+                }
+            } else {
+                Button("勤務開始") { prepare(.clockIn, context: expected) }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!expected.canOpenWorkday || !validProfile || pending != nil)
+                if let day = expected.day, day.state == .ended {
+                    Button("直前の勤務を再開") { prepare(.resume, context: expected) }
+                        .disabled(!expected.canOpenWorkday || pending != nil)
+                }
+                if hasUnappliedSettings {
+                    Text("勤務設定を反映するか、入力を取り消してください。")
+                        .font(.caption).foregroundStyle(.orange)
+                }
+                nextDaySettings
+                    .disabled(pending != nil)
+                Text("定時の設定は次回の勤務開始時に適用されます。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                SchemaTwoRetrospectiveStartView(model: model, targetMinutes: targetMinutes, restMinutes: restMinutes)
+                    .disabled(hasUnappliedSettings || pending != nil)
+            }
+        }
+
+        func performBreak(_ command: WorkdayCommand, matching expected: JournalV2WorkActionContext) {
+            guard pending == nil, !exitReserve, expected.canAppend else { return }
+            model.performSchemaTwoWork(command, matching: expected)
+        }
+
+        func resumeLabel(_ expected: JournalV2WorkActionContext) -> String {
+            guard let start = expected.day?.intervals.first?.start else { return "対象の勤務日を確認してください。" }
+            let date = Date(timeIntervalSince1970: Double(start))
+            return "対象：\(date.formatted(.dateTime.year().month().day().hour().minute()))"
+        }
+
         func referenceLabel(_ settings: JournalV2ClockInSettings) -> String {
             guard let time = settings.wallTime else { return "無効・\(settings.timeZoneID)" }
             let day = time.dayOffset == 0 ? "開始日" : "翌日"
