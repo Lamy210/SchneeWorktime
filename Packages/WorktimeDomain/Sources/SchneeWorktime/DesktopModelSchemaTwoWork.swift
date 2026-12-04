@@ -102,9 +102,18 @@
 
         func schemaTwoClockInSettings(profile: WorkdayProfile) throws -> JournalV2ClockInSettings {
             do {
-                return try JournalV2ClockInSettings(
-                    profile: profile, timeZoneID: TimeZone.current.identifier,
-                    wallTime: ReferencePreferences.wallTime()
+                let stored = UserDefaults.standard.string(forKey: "fixedWorktimeScheduleV1") ?? ""
+                let wallTime: ReferenceWallTime?
+                if stored.isEmpty {
+                    wallTime = try ReferencePreferences.wallTime()
+                } else {
+                    guard let fixed = FixedWorktimeSchedulePreference(encoded: stored),
+                          try fixed.schedule.profile() == profile
+                    else { throw JournalV2ClockInSettingsError.invalidReference }
+                    wallTime = try fixed.referenceWallTime()
+                }
+                return JournalV2ClockInSettings(
+                    profile: profile, timeZoneID: TimeZone.current.identifier, wallTime: wallTime
                 )
             } catch is ReferenceTimeError {
                 throw JournalV2ClockInSettingsError.invalidReference

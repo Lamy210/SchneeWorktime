@@ -6,12 +6,13 @@
     @MainActor
     struct WorktimeSummaryView: View {
         @ObservedObject var model: DesktopModel
+        @State private var expanded = false
         @State private var unit: WorktimeSummaryUnit = .week
         @State private var summary: WorktimeSummary?
         @State private var notice: String?
 
         var body: some View {
-            DisclosureGroup("勤務の振り返り") {
+            DisclosureGroup("勤務の振り返り", isExpanded: $expanded) {
                 Text("退勤済み記録のみ。始業日の期間で集計し、正式な勤怠・給与・清算とは別です。")
                     .font(.caption)
                 Picker("集計単位", selection: $unit) {
@@ -21,8 +22,7 @@
                 }
                 .pickerStyle(.segmented)
                 .onChange(of: unit) { _, _ in
-                    summary = nil
-                    notice = nil
+                    reload()
                 }
                 Button("現在の期間を読み込む") { reload() }
                 if let notice {
@@ -33,6 +33,11 @@
                 }
             }
             .disabled(!available)
+            .onChange(of: expanded) { _, open in
+                if open, available {
+                    reload()
+                }
+            }
         }
 
         private func result(_ value: WorktimeSummary) -> some View {

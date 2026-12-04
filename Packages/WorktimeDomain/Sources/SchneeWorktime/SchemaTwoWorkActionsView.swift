@@ -10,18 +10,17 @@
         var compact = false
         @AppStorage("nextDayTargetMinutes") private var targetMinutes = 420
         @AppStorage("nextDayRestMinutes") private var restMinutes = 60
+        @AppStorage("fixedWorktimeScheduleV1") private var fixedSchedule = ""
+        @State private var editingFixedSchedule = false
         @State private var targetDraft = ""
         @State private var restDraft = ""
         @State private var referenceDraft = ""
         @State private var pending: Action?
         @State private var context: JournalV2WorkActionContext?
-        @State private var pendingSettings: JournalV2ClockInSettings?
-        @State private var pendingTargetMinutes: Int?
-        @State private var pendingRestMinutes: Int?
         @State private var confirmationNotice: String?
 
         private enum Action {
-            case clockIn, clockOut, resume
+            case clockOut, resume
         }
 
         private var exitReserve: Bool {
@@ -29,12 +28,11 @@
         }
 
         private var hasUnappliedSettings: Bool {
-            !targetDraft.isEmpty || !restDraft.isEmpty || !referenceDraft.isEmpty
+            editingFixedSchedule || !targetDraft.isEmpty || !restDraft.isEmpty || !referenceDraft.isEmpty
         }
 
         private var validProfile: Bool {
-            !hasUnappliedSettings && NextDaySettings.targetRange.contains(targetMinutes) &&
-                NextDaySettings.restRange.contains(restMinutes)
+            !hasUnappliedSettings && effectiveProfile != nil
         }
 
         var body: some View {
@@ -58,8 +56,6 @@
                 }
             }
             .disabled(model.maintenanceInProgress)
-            .onChange(of: targetMinutes) { _, _ in invalidateProfile() }
-            .onChange(of: restMinutes) { _, _ in invalidateProfile() }
         }
 
         @ViewBuilder
@@ -148,34 +144,11 @@
             }
         }
 
-        private var nextDaySettings: some View {
-            DisclosureGroup("次回の勤務設定") {
-                Text("次の勤務開始時に適用。設定ボタンで反映した値を使用します。").font(.caption)
-                WorktimeDurationSetting(
-                    title: "実働目標", value: $targetMinutes, range: NextDaySettings.targetRange, typed: $targetDraft
-                )
-                WorktimeDurationSetting(
-                    title: "標準休憩", value: $restMinutes, range: NextDaySettings.restRange, typed: $restDraft
-                )
-                if !validProfile, !hasUnappliedSettings {
-                    Text("設定値が範囲外です。勤務開始前に修正してください。").font(.caption)
-                }
-                ReferenceSettingsView(typedTime: $referenceDraft)
-                if hasUnappliedSettings {
-                    Button("未反映の入力を取り消す") { clearSettingsDrafts() }
-                }
-                Button("実働・休憩を既定値に戻す") {
-                    targetMinutes = 420
-                    restMinutes = 60
-                    clearSettingsDrafts()
-                }
-            }
-        }
-
         private func clearSettingsDrafts() {
             targetDraft = ""
             restDraft = ""
             referenceDraft = ""
+            editingFixedSchedule = false
         }
 
         @ViewBuilder
@@ -190,9 +163,6 @@
         private func confirmation(_ action: Action, expected: JournalV2WorkActionContext) -> some View {
             VStack(alignment: .leading, spacing: 5) {
                 Text("確認：\(actionLabel(action))").font(.headline)
-                if let pendingSettings {
-                    Text("勤務開始時の参考設定：\(referenceLabel(pendingSettings))").font(.caption)
-                }
                 if case .resume = action {
                     Text(resumeLabel(expected)).font(.caption)
                     Text("直前の退勤から再開までの時間は実働に含めません。").font(.caption)
@@ -218,42 +188,20 @@
 
         private func actionLabel(_ action: Action) -> String {
             switch action {
-            case .clockIn: "勤務開始"
             case .resume: "直前の勤務を再開"
             case .clockOut: "退勤"
             }
         }
 
-        private func invalidateProfile() {
-            guard pending == .clockIn else { return }
-            clearPending()
-            confirmationNotice = "勤務開始設定が変わりました。最新の設定で再確認してください。"
-        }
-
         private func prepare(_ action: Action, context: JournalV2WorkActionContext) {
             clearPending()
-            if case .clockIn = action {
-                do {
-                    let settings = try NextDaySettings(targetMinutes: targetMinutes, restMinutes: restMinutes)
-                    pendingSettings = try model.schemaTwoClockInSettings(profile: settings.profile)
-                } catch {
-                    confirmationNotice = "勤務開始・参考終業の設定を確認してください。"
-                    return
-                }
-                pendingTargetMinutes = targetMinutes
-                pendingRestMinutes = restMinutes
-            }
             pending = action
             self.context = context
-            confirmationNotice = nil
         }
 
         private func clearPending() {
             pending = nil
             context = nil
-            pendingSettings = nil
-            pendingTargetMinutes = nil
-            pendingRestMinutes = nil
             confirmationNotice = nil
         }
 
@@ -267,14 +215,6 @@
             defer { clearPending() }
             let command: WorkdayCommand
             switch pending {
-            case .clockIn:
-                guard validProfile, pendingTargetMinutes == targetMinutes,
-                      pendingRestMinutes == restMinutes, let pendingSettings
-                else {
-                    model.schemaTwoWorkNotice = "勤務開始設定が変更されたため、内容を再確認してください。"
-                    return
-                }
-                command = .clockIn(id: UUID(), profile: pendingSettings.profile)
             case .resume:
                 guard let day = expected.day, day.state == .ended, expected.canOpenWorkday else {
                     model.schemaTwoWorkNotice = "再開できる勤務記録がありません。"
@@ -284,11 +224,74 @@
             case .clockOut:
                 command = .clockOut(confirmBreak: expected.day?.state == .onBreak)
             }
-            model.performSchemaTwoWork(command, matching: expected, clockInSettings: pendingSettings)
+            model.performSchemaTwoWork(command, matching: expected)
         }
     }
 
     private extension SchemaTwoWorkActionsView {
+        var fixedPreference: FixedWorktimeSchedulePreference? {
+            FixedWorktimeSchedulePreference(encoded: fixedSchedule)
+        }
+
+        var effectiveTargetMinutes: Int {
+            fixedSchedule.isEmpty ? targetMinutes : fixedPreference?.schedule.targetMinutes ?? 0
+        }
+
+        var effectiveRestMinutes: Int {
+            fixedSchedule.isEmpty ? restMinutes : fixedPreference?.schedule.restMinutes ?? 0
+        }
+
+        var effectiveProfile: WorkdayProfile? {
+            if !fixedSchedule.isEmpty, fixedPreference == nil {
+                return nil
+            }
+            return try? NextDaySettings(
+                targetMinutes: effectiveTargetMinutes, restMinutes: effectiveRestMinutes
+            ).profile
+        }
+
+        var nextDaySettings: some View {
+            DisclosureGroup("次回の勤務設定") {
+                Text("現在・過去の勤務実績には影響しません。").font(.caption)
+                FixedWorktimeSettingsView(stored: $fixedSchedule, editing: $editingFixedSchedule)
+                    .disabled(!targetDraft.isEmpty || !restDraft.isEmpty || !referenceDraft.isEmpty)
+                if fixedSchedule.isEmpty, !editingFixedSchedule {
+                    Text("フレックス：実働目標・標準休憩を指定").font(.caption)
+                    WorktimeDurationSetting(
+                        title: "実働目標", value: $targetMinutes,
+                        range: NextDaySettings.targetRange, typed: $targetDraft
+                    )
+                    WorktimeDurationSetting(
+                        title: "標準休憩", value: $restMinutes,
+                        range: NextDaySettings.restRange, typed: $restDraft
+                    )
+                    ReferenceSettingsView(typedTime: $referenceDraft)
+                    Button("実働・休憩を既定値に戻す") {
+                        targetMinutes = 420
+                        restMinutes = 60
+                        clearSettingsDrafts()
+                    }
+                }
+                if hasUnappliedSettings {
+                    Button("未反映の入力を取り消す") { clearSettingsDrafts() }
+                } else if !validProfile {
+                    Text("勤務設定を確認してください。").font(.caption).foregroundStyle(.orange)
+                }
+            }
+        }
+
+        func clockInNow(matching expected: JournalV2WorkActionContext) {
+            guard pending == nil, validProfile, expected.canOpenWorkday, let profile = effectiveProfile else { return }
+            do {
+                let settings = try model.schemaTwoClockInSettings(profile: profile)
+                confirmationNotice = nil
+                model.performSchemaTwoWork(.clockIn(id: UUID(), profile: profile), matching: expected,
+                                           clockInSettings: settings)
+            } catch {
+                confirmationNotice = "勤務開始設定を確認してください。"
+            }
+        }
+
         @ViewBuilder
         func actions(_ expected: JournalV2WorkActionContext) -> some View {
             if let day = expected.day, day.state != .ended {
@@ -309,7 +312,7 @@
                     EmptyView()
                 }
             } else {
-                Button("勤務開始") { prepare(.clockIn, context: expected) }
+                Button("勤務開始") { clockInNow(matching: expected) }
                     .buttonStyle(.borderedProminent)
                     .disabled(!expected.canOpenWorkday || !validProfile || pending != nil)
                 if let day = expected.day, day.state == .ended {
@@ -325,8 +328,10 @@
                 Text("定時の設定は次回の勤務開始時に適用されます。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                SchemaTwoRetrospectiveStartView(model: model, targetMinutes: targetMinutes, restMinutes: restMinutes)
-                    .disabled(hasUnappliedSettings || pending != nil)
+                SchemaTwoRetrospectiveStartView(
+                    model: model, targetMinutes: effectiveTargetMinutes, restMinutes: effectiveRestMinutes
+                )
+                .disabled(!validProfile || pending != nil)
             }
         }
 
@@ -339,18 +344,6 @@
             guard let start = expected.day?.intervals.first?.start else { return "対象の勤務日を確認してください。" }
             let date = Date(timeIntervalSince1970: Double(start))
             return "対象：\(date.formatted(.dateTime.year().month().day().hour().minute()))"
-        }
-
-        func referenceLabel(_ settings: JournalV2ClockInSettings) -> String {
-            guard let time = settings.wallTime else { return "無効・\(settings.timeZoneID)" }
-            let day = time.dayOffset == 0 ? "開始日" : "翌日"
-            let clock = String(format: "%02d:%02d", time.hour, time.minute)
-            let occurrence = switch time.repeatedTime {
-            case .earlier: "早い方"
-            case .later: "遅い方"
-            case nil: "未選択"
-            }
-            return "\(day) \(clock)・\(settings.timeZoneID)（重複時刻：\(occurrence)）"
         }
     }
 #endif

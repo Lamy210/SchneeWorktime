@@ -30,7 +30,7 @@
                         .font(.caption).foregroundStyle(.orange)
                 }
             }
-            .onChange(of: date) { _, _ in clear() }
+            .onChange(of: date) { _, _ in invalid = false }
             .onDisappear { clear() }
         }
 

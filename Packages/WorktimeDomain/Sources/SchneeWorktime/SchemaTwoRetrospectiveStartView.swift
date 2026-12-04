@@ -21,7 +21,10 @@
 
         private func capturedProfile(at instant: Int64) throws -> WorkdayProfile {
             guard let profile else { throw WorkdayError.invalidProfile }
-            return try model.capturedProfile(profile, at: instant)
+            let settings = try model.schemaTwoClockInSettings(profile: profile)
+            return try profile.capturingReference(
+                at: instant, timeZoneID: settings.timeZoneID, wallTime: settings.wallTime
+            )
         }
 
         private var selectedInstant: Int64? {
