@@ -7,6 +7,7 @@
     @MainActor
     struct SchemaTwoWorkActionsView: View {
         @ObservedObject var model: DesktopModel
+        var compact = false
         @AppStorage("nextDayTargetMinutes") private var targetMinutes = 420
         @AppStorage("nextDayRestMinutes") private var restMinutes = 60
         @State private var pending: Action?
@@ -31,12 +32,7 @@
 
         var body: some View {
             VStack(alignment: .leading, spacing: 8) {
-                Label("schema-2 · 勤務記録", systemImage: "clock.badge.checkmark")
-                    .font(.headline)
-                Text("勤務・休憩・希望退勤と、要確認区間の訂正に対応。過去日の未観測区間・限定復元・DB内の論理削除に対応。登録済み管理ファイルの消去は専用確認が必要です。")
-                    .font(.caption)
-                    .foregroundStyle(.orange)
-                statusSummary
+                SchemaTwoDashboardHeader(glance: model.schemaTwoWorkGlance, compact: compact)
                 capacityWarning
                 if let expected = model.schemaTwoActionContext {
                     actions(expected)
@@ -44,27 +40,15 @@
                 if let pending, let context {
                     confirmation(pending, expected: context)
                 }
-                if let confirmationNotice {
-                    Text(confirmationNotice).font(.caption).foregroundStyle(.orange)
-                }
-                if let notice = model.schemaTwoWorkNotice {
-                    Text(notice).font(.caption).foregroundStyle(.orange)
-                }
-                backupControls
-                WorktimeSummaryView(model: model)
+                actionNotices
                 if let glance = model.schemaTwoWorkGlance, !glance.reviewableGaps.isEmpty {
                     SchemaTwoReviewableGapsView(model: model, glance: glance)
                 }
-                restBoundaryControls
-                clockBoundaryControls
-                if let glance = model.schemaTwoWorkGlance, glance.day.state != .ended {
-                    SchemaTwoFutureRestView(model: model, day: glance.day)
-                    DepartureScenarioView(glance: glance)
+                if compact {
+                    DisclosureGroup("履歴・設定・保守") { detailSections }
+                } else {
+                    detailSections
                 }
-                SchemaTwoDesiredDepartureView(model: model)
-                SchemaTwoHistoricalReviewView(model: model)
-                SchemaTwoReminderSettingsView(model: model)
-                maintenanceControls
             }
             .disabled(model.maintenanceInProgress)
             .onChange(of: targetMinutes) { _, _ in invalidateProfile() }
@@ -72,16 +56,59 @@
         }
 
         @ViewBuilder
+        private var actionNotices: some View {
+            if let confirmationNotice {
+                Text(confirmationNotice).font(.caption).foregroundStyle(.orange)
+            }
+            if let notice = model.schemaTwoWorkNotice {
+                Text(notice).font(.caption).foregroundStyle(.orange)
+            }
+            if let backupNotice = model.backupNotice {
+                Text(backupNotice).font(.caption).textSelection(.enabled)
+            }
+        }
+
+        @ViewBuilder
+        private var detailSections: some View {
+            DisclosureGroup("勤務の詳細・予定") {
+                if let glance = model.schemaTwoWorkGlance {
+                    ReferenceStatusView(glance: glance)
+                    DesiredDepartureStatusView(glance: glance)
+                    BreakRecordAdvisoryView(glance: glance)
+                    if glance.day.state != .ended {
+                        SchemaTwoFutureRestView(model: model, day: glance.day)
+                        DepartureScenarioView(glance: glance)
+                    }
+                }
+                SchemaTwoDesiredDepartureView(model: model)
+                SchemaTwoReminderSettingsView(model: model)
+                if let glance = model.schemaTwoWorkGlance, glance.day.state != .ended {
+                    nextDaySettings
+                }
+            }
+            DisclosureGroup("履歴・訂正・エクスポート") {
+                WorktimeSummaryView(model: model)
+                if let glance = model.schemaTwoWorkGlance {
+                    WorktimeRecordTimeline(glance: glance)
+                }
+                restBoundaryControls
+                clockBoundaryControls
+                SchemaTwoHistoricalReviewView(model: model)
+                backupControls
+            }
+            DisclosureGroup("データ管理・復旧") {
+                maintenanceControls
+            }
+        }
+
+        @ViewBuilder
         private var backupControls: some View {
-            Button("schema-2全履歴をJSONでバックアップ") {
+            Button("全勤務履歴をバックアップ（JSON）") {
                 model.chooseSchemaTwoBackupDestination()
             }
             .disabled(model.choosingBackupDestination || model.schemaTwoWorkBusy)
             Button("勤務履歴をCSVで出力") { model.chooseSchemaTwoCSVDestination() }
                 .disabled(model.choosingBackupDestination || model.schemaTwoWorkBusy)
-            if let backupNotice = model.backupNotice {
-                Text(backupNotice).font(.caption).textSelection(.enabled)
-            }
         }
 
         @ViewBuilder
@@ -115,39 +142,18 @@
         }
 
         @ViewBuilder
-        private var statusSummary: some View {
-            if let glance = model.schemaTwoWorkGlance {
-                Text(status(glance.day.state)).font(.headline)
-                Text("実働：\(duration(glance.snapshot.bounds.lower ... glance.snapshot.bounds.upper))")
-                    .font(.caption)
-                ReferenceStatusView(glance: glance)
-                DesiredDepartureStatusView(glance: glance)
-                BreakRecordAdvisoryView(glance: glance)
-                DepartureCountdownView(
-                    countdown: DepartureCountdown(goal: glance.forecast.goal, observedAt: glance.observedAt)
-                )
-                Text("残り予定休憩：\(DepartureCountdown.duration(glance.snapshot.remainingRest))").font(.caption)
-                if glance.snapshot.bounds.lower != glance.snapshot.bounds.upper {
-                    Text("未観測時間があります。実働は範囲で表示し、勤務したと断定しません。")
-                        .font(.caption)
-                        .foregroundStyle(.orange)
-                }
-            } else {
-                Text("未開始の勤務記録です。").font(.caption)
-            }
-        }
-
-        @ViewBuilder
         private func actions(_ expected: JournalV2WorkActionContext) -> some View {
             if let day = expected.day, day.state != .ended {
                 switch day.state {
                 case .working:
                     Button("休憩開始") { prepare(.startBreak, context: expected) }
+                        .buttonStyle(.borderedProminent)
                         .disabled(!expected.canAppend || exitReserve)
                     Button("退勤") { prepare(.clockOut, context: expected) }
                         .disabled(!expected.canAppend)
                 case .onBreak:
                     Button("休憩終了") { prepare(.endBreak, context: expected) }
+                        .buttonStyle(.borderedProminent)
                         .disabled(!expected.canAppend || exitReserve)
                     Button("休憩を終了して退勤") { prepare(.clockOut, context: expected) }
                         .disabled(!expected.canAppend)
@@ -155,26 +161,25 @@
                     EmptyView()
                 }
             } else {
+                Button("勤務開始") { prepare(.clockIn, context: expected) }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!expected.canOpenWorkday || !validProfile)
                 nextDaySettings
                     .disabled(pending != nil)
-                Text("参考終業の設定は次の勤務開始時に固定されます。")
+                Text("定時の設定は次回の勤務開始時に適用されます。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                Button("勤務開始") { prepare(.clockIn, context: expected) }
-                    .disabled(!expected.canOpenWorkday || !validProfile)
                 SchemaTwoRetrospectiveStartView(model: model, targetMinutes: targetMinutes, restMinutes: restMinutes)
             }
         }
 
         private var nextDaySettings: some View {
-            DisclosureGroup("次の勤務日の設定") {
-                if validProfile {
-                    Stepper("実働目標：\(targetMinutes)分", value: $targetMinutes,
-                            in: NextDaySettings.targetRange, step: 5)
-                    Stepper("標準休憩：\(restMinutes)分", value: $restMinutes,
-                            in: NextDaySettings.restRange, step: 5)
-                } else {
-                    Text("設定値が無効です。既定値に戻してください。").font(.caption)
+            DisclosureGroup("次回の勤務設定") {
+                Text("次の勤務開始時に適用。設定ボタンで反映した値を使用します。").font(.caption)
+                WorktimeDurationSetting(title: "実働目標", value: $targetMinutes, range: NextDaySettings.targetRange)
+                WorktimeDurationSetting(title: "標準休憩", value: $restMinutes, range: NextDaySettings.restRange)
+                if !validProfile {
+                    Text("設定値が範囲外です。勤務開始前に修正してください。").font(.caption)
                 }
                 ReferenceSettingsView()
                 Button("既定値に戻す") {
@@ -187,7 +192,7 @@
         @ViewBuilder
         private var capacityWarning: some View {
             if let capacity = model.schemaTwoWorkSession?.journalCapacity, capacity.shouldWarn {
-                Text("Journal残り：\(capacity.remainingEvents)件／\(capacity.remainingBytes ?? 0) bytes")
+                Text("保存容量の残り：\(capacity.remainingEvents)件／\(capacity.remainingBytes ?? 0) bytes")
                     .font(.caption).foregroundStyle(.orange)
                 Text("履歴を保全してください。退勤用の予約枠では一部操作を制限します。").font(.caption)
             }
@@ -210,6 +215,7 @@
                     }
                 } else {
                     Button("この操作を保存") { commit() }
+                        .buttonStyle(.borderedProminent)
                         .disabled(model.schemaTwoWorkBusy || model.maintenanceInProgress ||
                             model.choosingBackupDestination)
                 }
@@ -297,20 +303,6 @@
             case nil: "未選択"
             }
             return "\(day) \(clock)・\(settings.timeZoneID)（重複時刻：\(occurrence)）"
-        }
-
-        private func status(_ state: WorkdayState) -> String {
-            switch state {
-            case .working: "勤務中"
-            case .onBreak: "休憩中"
-            case .ended: "退勤済み"
-            }
-        }
-
-        private func duration(_ value: ClosedRange<Int64>) -> String {
-            let lower = DepartureCountdown.duration(value.lowerBound)
-            let upper = DepartureCountdown.duration(value.upperBound)
-            return lower == upper ? lower : "\(lower)〜\(upper)"
         }
     }
 #endif

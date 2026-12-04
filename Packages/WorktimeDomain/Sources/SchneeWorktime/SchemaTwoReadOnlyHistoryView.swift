@@ -19,30 +19,31 @@
 
         var body: some View {
             VStack(alignment: .leading, spacing: 10) {
-                Label("schema-2 · 履歴の読み取り専用確認", systemImage: "lock.shield")
+                Label("勤務記録の準備", systemImage: "lock.shield")
                     .font(.headline)
-                Text("保存済みの記録を表示します。通常の打刻・訂正には記録モードを開始してください。")
+                Text("記録を安全に読み込みました。打刻を始めるには勤務記録モードに切り替えます。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 if let reason = model.message {
                     Text(reason).font(.caption).foregroundStyle(.orange)
                 }
                 if let snapshot = displayed {
-                    historyContent(snapshot)
+                    DisclosureGroup("保存済みの勤務履歴") { historyContent(snapshot) }
                 }
                 if let notice {
                     Text(notice).font(.caption).foregroundStyle(.orange)
                 }
                 SchemaTwoReservedExitView(model: model)
-                Button("通知停止を確認して勤務記録モードで開く") {
+                Button("勤務記録モードを開始") {
                     confirmWriteMode = true
                 }
+                .buttonStyle(.borderedProminent)
                 .disabled(model.schemaTwoWorkBusy || model.choosingBackupDestination || model.maintenanceInProgress)
                 if let status = model.schemaTwoWorkNotice {
                     Text(status).font(.caption).foregroundStyle(.orange)
                 }
                 backupControls
-                Button("schema-2履歴を再検証") {
+                Button("保存データを再確認") {
                     page = nil
                     notice = nil
                     model.open(create: false)
@@ -52,8 +53,8 @@
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            .confirmationDialog("schema-2の勤務記録モードを開始しますか？", isPresented: $confirmWriteMode) {
-                Button("通知停止を確認して記録モードへ") {
+            .confirmationDialog("勤務記録を開始しますか？", isPresented: $confirmWriteMode) {
+                Button("勤務記録を開始") {
                     model.activateSchemaTwoWorkSession(createNew: false)
                 }
                 Button("キャンセル", role: .cancel) {}
@@ -68,7 +69,7 @@
 
         @ViewBuilder
         private var backupControls: some View {
-            Button("schema-2全履歴をJSONでバックアップ") {
+            Button("全勤務履歴をバックアップ（JSON）") {
                 model.chooseSchemaTwoBackupDestination()
             }
             .disabled(model.choosingBackupDestination || model.schemaTwoWorkBusy || model.maintenanceInProgress)
@@ -86,22 +87,14 @@
             Divider()
             Text("退勤済みの勤務履歴").font(.headline)
             let history = snapshot.history
-            Text("revision \(history.version.revision) · \(history.totalEndedDays)件")
+            Text("\(history.totalEndedDays)件")
                 .font(.caption)
             pageControls(snapshot)
             if history.rows.isEmpty {
                 Text("退勤済みの履歴はありません。").font(.caption)
             }
             ForEach(history.rows) { row in
-                Divider()
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("\(time(row.startedAt)) 〜 \(time(row.endedAt))")
-                        .font(.caption)
-                    Text("実働：\(duration(row.worked))").font(.caption)
-                    Text("休憩：\(DepartureCountdown.duration(row.rest))")
-                        .font(.caption)
-                    Text("訂正：\(row.corrections)件").font(.caption)
-                }
+                WorktimeHistoryCard(row: row)
             }
         }
 
@@ -117,7 +110,7 @@
                     if let observed = snapshot.lastObservedAt {
                         Text("最後の観測記録：\(time(observed))")
                     } else {
-                        Text("稼働中の観測Checkpointはありません。")
+                        Text("勤務中の最終記録時刻はありません。")
                     }
                     Text("現在も勤務していることを証明する情報ではありません。")
                         .foregroundStyle(.orange)

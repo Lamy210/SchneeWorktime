@@ -25,11 +25,11 @@
                     .padding(16)
             }
             .frame(width: 360, height: 540)
-            .confirmationDialog("schema-2勤務記録を新規作成しますか？", isPresented: $confirmSchemaTwoCreate) {
-                Button("schema-2を新規作成") { model.activateSchemaTwoWorkSession(createNew: true) }
+            .confirmationDialog("勤務記録を新規作成しますか？", isPresented: $confirmSchemaTwoCreate) {
+                Button("勤務記録を作成") { model.activateSchemaTwoWorkSession(createNew: true) }
                 Button("キャンセル", role: .cancel) {}
             } message: {
-                Text("既存DBは上書きせず、新しいschema-2だけ作成します。通知停止の確認後に書込みモードになります。")
+                Text("既存DBは上書きせず、新しい勤務記録を作成します。準備が完了すると打刻できます。")
             }
             .confirmationDialog("勤務記録を新規作成しますか？", isPresented: $confirmCreate) {
                 Button("新規作成") { model.open(create: true) }
@@ -150,7 +150,7 @@
                 Button("既存データを再読込") { model.open(create: false) }
                     .disabled(model.choosingBackupDestination)
                 if model.schemaTwoCanCreate {
-                    Button("schema-2勤務記録を新規作成") { confirmSchemaTwoCreate = true }
+                    Button("勤務記録を新規作成") { confirmSchemaTwoCreate = true }
                         .disabled(model.choosingBackupDestination || model.schemaTwoWorkBusy)
                 }
                 #if DEBUG
