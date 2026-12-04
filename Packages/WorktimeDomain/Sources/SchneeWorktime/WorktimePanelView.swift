@@ -33,8 +33,6 @@
             VStack(alignment: .leading, spacing: 8) {
                 if model.schemaTwoWorkSession != nil {
                     SchemaTwoDashboardHeader(glance: model.schemaTwoWorkGlance, compact: mode == .compact)
-                    Text("打刻・設定はメニューバーの時計から操作してください。")
-                        .font(.caption).foregroundStyle(.secondary)
                 } else if model.ready, let glance = model.glance {
                     let countdown = DepartureCountdown(goal: glance.forecast.goal, observedAt: glance.observedAt)
                     Text(countdown.menuTitle)
@@ -56,9 +54,8 @@
                 } else {
                     Text(model.ready ? "勤務記録なし" : "記録を確認してください").font(.headline)
                 }
-                if model.schemaTwoWorkSession == nil {
-                    PanelWorkActionsView(model: model)
-                }
+                Text("勤務操作はメニューバーから行えます。")
+                    .font(.caption).foregroundStyle(.secondary)
                 if let notice = model.schemaTwoRollbackNotice {
                     Text(notice).font(.caption).textSelection(.enabled)
                 }

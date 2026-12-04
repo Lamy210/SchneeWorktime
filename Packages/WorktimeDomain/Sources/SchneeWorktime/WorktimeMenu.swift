@@ -8,6 +8,7 @@
     @MainActor
     struct WorktimeMenu: View {
         @ObservedObject var model: DesktopModel
+        @State private var referenceDraft = ""
         @State private var confirmCreate = false
         @State private var confirmSchemaTwoCreate = false
         @State private var confirmBreakExit = false
@@ -16,7 +17,8 @@
         @AppStorage("nextDayRestMinutes") private var restMinutes = 60
 
         private var settingsValid: Bool {
-            NextDaySettings.targetRange.contains(targetMinutes) && NextDaySettings.restRange.contains(restMinutes)
+            referenceDraft.isEmpty && NextDaySettings.targetRange.contains(targetMinutes) &&
+                NextDaySettings.restRange.contains(restMinutes)
         }
 
         var body: some View {
@@ -222,7 +224,7 @@
                 } else {
                     Text("設定値が無効です。既定値に戻してください。").font(.caption)
                 }
-                ReferenceSettingsView()
+                ReferenceSettingsView(typedTime: $referenceDraft)
                 Button("既定値（実働420分・休憩60分）に戻す") {
                     targetMinutes = 420
                     restMinutes = 60
