@@ -242,7 +242,9 @@
         }
 
         var effectiveProfile: WorkdayProfile? {
-            if !fixedSchedule.isEmpty, fixedPreference == nil { return nil }
+            if !fixedSchedule.isEmpty, fixedPreference == nil {
+                return nil
+            }
             return try? NextDaySettings(
                 targetMinutes: effectiveTargetMinutes, restMinutes: effectiveRestMinutes
             ).profile
@@ -282,6 +284,7 @@
             guard pending == nil, validProfile, expected.canOpenWorkday, let profile = effectiveProfile else { return }
             do {
                 let settings = try model.schemaTwoClockInSettings(profile: profile)
+                confirmationNotice = nil
                 model.performSchemaTwoWork(.clockIn(id: UUID(), profile: profile), matching: expected,
                                            clockInSettings: settings)
             } catch {

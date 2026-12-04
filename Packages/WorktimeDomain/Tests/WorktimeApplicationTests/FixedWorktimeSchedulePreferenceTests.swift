@@ -17,8 +17,11 @@ struct FixedWorktimeSchedulePreferenceTests {
     }
 
     @Test func `malformed preferences never silently become manual settings`() {
-        for value in ["", "2|10:00|18:00|0|60|unset", "1|10:00|18:00|2|60|unset",
-                      "1|10:00|18:00|0|480|unset", "1|10:00|18:00|0|60|unknown"] {
+        let invalid = [
+            "", "2|10:00|18:00|0|60|unset", "1|10:00|18:00|2|60|unset",
+            "1|10:00|18:00|0|480|unset", "1|10:00|18:00|0|60|unknown"
+        ]
+        for value in invalid {
             #expect(FixedWorktimeSchedulePreference(encoded: value) == nil)
         }
     }

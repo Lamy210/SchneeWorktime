@@ -20,8 +20,9 @@
         private var candidate: FixedWorktimeSchedule? {
             guard let number = Int(rest), let value = FixedWorktimeSchedule(
                 start: start, end: end, endsNextDay: nextDay, restMinutes: number
-            ), NextDaySettings.targetRange.contains(value.targetMinutes),
-                NextDaySettings.restRange.contains(value.restMinutes)
+            ) else { return nil }
+            guard NextDaySettings.targetRange.contains(value.targetMinutes),
+                  NextDaySettings.restRange.contains(value.restMinutes)
             else { return nil }
             return value
         }
