@@ -486,19 +486,10 @@ public extension WorkdayCatalog {
         id: UUID, draft: CompletedAttendanceDraft, now: Int64, expected: ReviewVersion
     ) throws {
         try checkVersion(expected)
-        guard activeID == nil else { throw WorkdayError.activeDayExists }
-        guard !days.contains(where: { $0.id == id }) else { throw WorkdayError.duplicateID }
         guard revision < UInt64.max else { throw WorkdayError.revisionOverflow }
-        let preview = try draft.preview(in: self, now: now)
-        let next = revision + 1
-        let day = Workday(id: id, profile: draft.profile, state: .ended,
-                          intervals: preview.intervals, revision: next)
-        _ = try day.snapshot(now: now)
-        let index = days.firstIndex { ($0.intervals.first?.start ?? Int64.min) > draft.startedAt } ?? days.count
-        days.insert(day, at: index)
-        manualAttendanceAudit.append(ManualAttendanceAudit(
-            dayID: id, revision: next, registeredAt: now, startedAt: draft.startedAt, endedAt: draft.endedAt
-        ))
-        revision = next
+        let registration = try ManualAttendanceRegistration(catalog: self, id: id, draft: draft, now: now)
+        days.insert(registration.day, at: registration.index)
+        manualAttendanceAudit.append(registration.audit)
+        revision += 1
     }
 }
