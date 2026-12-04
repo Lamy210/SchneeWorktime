@@ -273,6 +273,27 @@ struct JournalV2WorkActionContextTests {
         }
     }
 
+    @Test func `invalid initial transition is rejected without creating a journal event`() throws {
+        try fixture { url in
+            var current = try JournalV2WorktimeController(
+                url: url, createIfMissing: true, requireNew: true, sample: sample(100)
+            )
+            let before = try JournalV2Repository(url: url).load(now: 100)
+            #expect(throws: JournalV2WorkActionError.invalidTransition) {
+                try current.performConfirmed(
+                    .clockOut(confirmBreak: false),
+                    matching: current.workActionContext, sample: sample(100)
+                )
+            }
+            let after = try JournalV2Repository(url: url).load(now: 100)
+            #expect(after.version == before.version)
+            #expect(after.catalog == before.catalog)
+            #expect(after.checkpoint == before.checkpoint)
+        }
+    }
+}
+
+extension JournalV2WorkActionContextTests {
     @Test func `resume preserves day identity and excludes time after clock out`() throws {
         try fixture { url in
             var current = try JournalV2WorktimeController(
@@ -306,25 +327,6 @@ struct JournalV2WorkActionContextTests {
             let saved = try JournalV2Repository(url: url).load(now: 130)
             #expect(saved.catalog.days.count == 1)
             #expect(saved.catalog.days.last?.id == id)
-        }
-    }
-
-    @Test func `invalid initial transition is rejected without creating a journal event`() throws {
-        try fixture { url in
-            var current = try JournalV2WorktimeController(
-                url: url, createIfMissing: true, requireNew: true, sample: sample(100)
-            )
-            let before = try JournalV2Repository(url: url).load(now: 100)
-            #expect(throws: JournalV2WorkActionError.invalidTransition) {
-                try current.performConfirmed(
-                    .clockOut(confirmBreak: false),
-                    matching: current.workActionContext, sample: sample(100)
-                )
-            }
-            let after = try JournalV2Repository(url: url).load(now: 100)
-            #expect(after.version == before.version)
-            #expect(after.catalog == before.catalog)
-            #expect(after.checkpoint == before.checkpoint)
         }
     }
 }
