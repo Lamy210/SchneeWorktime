@@ -37,7 +37,9 @@
             VStack(alignment: .leading) {
                 Toggle("定時を設定する", isOn: $enabled)
                     .onChange(of: enabled) { _, newValue in
-                        if !newValue { typedTime = "" }
+                        if !newValue {
+                            typedTime = ""
+                        }
                     }
                 if enabled {
                     Text("定時：\(savedTime)").font(.headline.monospacedDigit())
