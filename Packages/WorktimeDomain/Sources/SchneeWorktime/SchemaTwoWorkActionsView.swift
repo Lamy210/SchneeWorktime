@@ -332,6 +332,10 @@
                     model: model, targetMinutes: effectiveTargetMinutes, restMinutes: effectiveRestMinutes
                 )
                 .disabled(!validProfile || pending != nil)
+                SchemaTwoCompletedAttendanceView(
+                    model: model, targetMinutes: effectiveTargetMinutes, restMinutes: effectiveRestMinutes
+                )
+                .disabled(!validProfile || pending != nil)
             }
         }
 
