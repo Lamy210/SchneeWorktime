@@ -17,7 +17,8 @@
         @AppStorage("nextDayRestMinutes") private var restMinutes = 60
 
         private var settingsValid: Bool {
-            referenceDraft.isEmpty && NextDaySettings.targetRange.contains(targetMinutes) && NextDaySettings.restRange.contains(restMinutes)
+            referenceDraft.isEmpty && NextDaySettings.targetRange.contains(targetMinutes) &&
+                NextDaySettings.restRange.contains(restMinutes)
         }
 
         var body: some View {
