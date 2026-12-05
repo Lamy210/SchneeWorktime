@@ -11,50 +11,58 @@
 
         var body: some View {
             TabView {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("勤務状況").font(.title2)
-                        SchemaTwoDashboardHeader(glance: model.schemaTwoWorkGlance ?? model.glance, compact: false)
-                        Text("打刻と実績の編集はメニューバーから行います。").font(.caption)
-                        WorktimeSummaryView(model: model)
-                    }
-                    .padding(20)
-                }
-                .tabItem { Label("勤務状況・集計", systemImage: "chart.bar") }
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("勤務履歴").font(.title2)
-                        Button("最新履歴を読み込む") { load() }
-                            .disabled(!model.schemaTwoReviewEnabled)
-                        if let history, model.schemaTwoWorkSession?.isCurrent(history) == true {
-                            HStack {
-                                if let previous = history.previousOffset {
-                                    Button("新しい履歴") { load(offset: previous, previous: history) }
-                                }
-                                Text("\(history.offset + history.rows.count) / \(history.totalEndedDays)")
-                                if let next = history.nextOffset {
-                                    Button("古い履歴") { load(offset: next, previous: history) }
-                                }
-                            }
-                            ForEach(history.rows) { row in
-                                WorktimeHistoryCard(row: row)
-                            }
-                        } else if history != nil {
-                            Text("履歴が更新されました。最新履歴を読み込んでください。").font(.caption)
-                        }
-                        if let notice {
-                            Text(notice).font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                    .padding(20)
-                }
-                .tabItem { Label("履歴", systemImage: "calendar") }
+                overview
+                    .tabItem { Label("勤務状況・集計", systemImage: "chart.bar") }
+                historyContent
+                    .tabItem { Label("履歴", systemImage: "calendar") }
                 ScrollView {
                     WorktimePlanningView().padding(20)
                 }
                 .tabItem { Label("勤務予定", systemImage: "calendar.badge.clock") }
             }
             .frame(minWidth: 520, minHeight: 460)
+        }
+
+        private var overview: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("勤務状況").font(.title2)
+                SchemaTwoDashboardHeader(glance: model.schemaTwoWorkGlance ?? model.glance, compact: false)
+                Text("打刻と実績の編集はメニューバーから行います。").font(.caption)
+                WorktimeSummaryView(model: model)
+            }
+            .padding(20)
+        }
+        }
+
+        private var historyContent: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("勤務履歴").font(.title2)
+                Button("最新履歴を読み込む") { load() }
+                    .disabled(!model.schemaTwoReviewEnabled)
+                if let history, model.schemaTwoWorkSession?.isCurrent(history) == true {
+                    HStack {
+                        if let previous = history.previousOffset {
+                            Button("新しい履歴") { load(offset: previous, previous: history) }
+                        }
+                        Text("\(history.offset + history.rows.count) / \(history.totalEndedDays)")
+                        if let next = history.nextOffset {
+                            Button("古い履歴") { load(offset: next, previous: history) }
+                        }
+                    }
+                    ForEach(history.rows) { row in
+                        WorktimeHistoryCard(row: row)
+                    }
+                } else if history != nil {
+                    Text("履歴が更新されました。最新履歴を読み込んでください。").font(.caption)
+                }
+                if let notice {
+                    Text(notice).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .padding(20)
+        }
         }
 
         private func load(offset: Int = 0, previous: WorktimeHistory? = nil) {
