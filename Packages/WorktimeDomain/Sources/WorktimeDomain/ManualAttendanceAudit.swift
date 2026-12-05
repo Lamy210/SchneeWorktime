@@ -19,8 +19,7 @@ struct ManualAttendanceRegistration {
         guard catalog.activeID == nil else { throw WorkdayError.activeDayExists }
         let old = catalog.days.first { $0.id == id }
         if replacing {
-            guard let old, catalog.manualAttendanceAudit.contains(where: { $0.dayID == id }),
-                  old.state == .ended, old.futureRestPlan == nil, old.declaredRestTotal == nil,
+            guard let old, old.state == .ended, old.futureRestPlan == nil, old.declaredRestTotal == nil,
                   catalog.desiredDepartures[id] == nil,
                   Self.canRepresent(old),
                   catalog.observations[id, default: []].isEmpty,
@@ -54,8 +53,7 @@ struct ManualAttendanceRegistration {
     private static func canRepresent(_ day: Workday) -> Bool {
         var previousEnd = day.intervals.first?.start
         for interval in day.intervals {
-            guard previousEnd == interval.start, interval.start.isMultiple(of: 60),
-                  let end = interval.end, end.isMultiple(of: 60)
+            guard previousEnd == interval.start, let end = interval.end
             else { return false }
             previousEnd = end
         }

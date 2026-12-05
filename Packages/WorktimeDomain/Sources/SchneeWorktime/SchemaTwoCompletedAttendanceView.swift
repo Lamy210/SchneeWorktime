@@ -7,10 +7,20 @@
     private struct AttendanceClockDraft {
         var day: Date
         var time: String
+        var originalInstant: Int64?
 
         func instant(calendar: Calendar) -> Int64? {
-            guard let clock = WorktimeClockInput(time), let date = clock.resolve(on: day, calendar: calendar)
-            else { return nil }
+            guard let clock = WorktimeClockInput(time) else { return nil }
+            if let originalInstant {
+                let original = Date(timeIntervalSince1970: Double(originalInstant))
+                let components = calendar.dateComponents([.hour, .minute], from: original)
+                if calendar.isDate(original, inSameDayAs: day),
+                   components.hour == clock.hour, components.minute == clock.minute
+                {
+                    return originalInstant
+                }
+            }
+            guard let date = clock.resolve(on: day, calendar: calendar) else { return nil }
             return Int64(exactly: date.timeIntervalSince1970)
         }
     }
@@ -60,7 +70,7 @@
 
         var body: some View {
             DisclosureGroup(editingDay == nil ? "終了済みの勤務を登録" : "勤務記録を一括訂正", isExpanded: $expanded) {
-                Text("実際の時刻を申告します。一括訂正は手動登録済みの勤務に限定します。")
+                Text("未確認区間・中断・休憩合計申告のない終了済み勤務を一括訂正できます。")
                     .font(.caption)
                 clockField("勤務開始", value: $start)
                 clockField("勤務終了", value: $end)
@@ -133,6 +143,9 @@
                 TextField("HH:mm", text: value.time)
                     .textFieldStyle(.roundedBorder)
                     .accessibilityLabel(title + "の24時間表記")
+                if let original = value.wrappedValue.originalInstant, original % 60 != 0 {
+                    Text("未変更なら元の秒を保持します。").font(.caption2)
+                }
             }
         }
 
@@ -180,7 +193,7 @@
             formatter.dateFormat = "HH:mm"
             func clock(_ instant: Int64) -> AttendanceClockDraft {
                 let date = Date(timeIntervalSince1970: Double(instant))
-                return AttendanceClockDraft(day: date, time: formatter.string(from: date))
+                return AttendanceClockDraft(day: date, time: formatter.string(from: date), originalInstant: instant)
             }
             start = clock(first)
             end = clock(last)
