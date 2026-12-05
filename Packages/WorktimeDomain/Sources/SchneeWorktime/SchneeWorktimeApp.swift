@@ -7,6 +7,7 @@
     struct SchneeWorktimeApp: App {
         @StateObject private var model = DesktopModel()
         @StateObject private var panel = WorktimePanelCoordinator()
+        @Environment(\.openWindow) private var openWindow
         @AppStorage("worktimeAppearance") private var appearance = "system"
 
         var body: some Scene {
@@ -39,6 +40,8 @@
                         }
                     }
                     .padding(8)
+                    Button("勤務管理ウィンドウを開く") { openWindow(id: "worktime-management") }
+                        .padding(8)
                     Divider()
                     WorktimeMenu(model: model)
                 }
@@ -48,6 +51,12 @@
                     .monospacedDigit()
             }
             .menuBarExtraStyle(.window)
+
+            Window("勤務管理", id: "worktime-management") {
+                WorktimeManagementWindow(model: model)
+                    .preferredColorScheme(WorktimeAppearance.colorScheme(appearance))
+            }
+            .defaultSize(width: 760, height: 660)
         }
 
         private var menuTitle: String {
