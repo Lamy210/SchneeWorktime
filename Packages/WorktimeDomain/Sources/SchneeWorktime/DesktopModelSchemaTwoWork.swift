@@ -120,6 +120,29 @@
             }
         }
 
+        func normalClockInSettings(at instant: Int64) throws -> JournalV2ClockInSettings {
+            let defaults = UserDefaults.standard
+            if defaults.bool(forKey: "applyWorktimePlanAtClockIn") {
+                let stored = defaults.string(forKey: "worktimePlanV1") ?? ""
+                if let planned = try PlannedClockInSettings.resolve(encoded: stored, at: instant) {
+                    return planned
+                }
+            }
+            let fixed = defaults.string(forKey: "fixedWorktimeScheduleV1") ?? ""
+            let profile: WorkdayProfile
+            if fixed.isEmpty {
+                let target = defaults.object(forKey: "nextDayTargetMinutes") as? Int ?? 420
+                let rest = defaults.object(forKey: "nextDayRestMinutes") as? Int ?? 60
+                profile = try NextDaySettings(targetMinutes: target, restMinutes: rest).profile
+            } else {
+                guard let preference = FixedWorktimeSchedulePreference(encoded: fixed) else {
+                    throw JournalV2ClockInSettingsError.invalidReference
+                }
+                profile = try preference.schedule.profile()
+            }
+            return try schemaTwoClockInSettings(profile: profile)
+        }
+
         func performSchemaTwoWork(
             _ command: WorkdayCommand, matching expected: JournalV2WorkActionContext,
             clockInSettings: JournalV2ClockInSettings? = nil
@@ -147,6 +170,10 @@
                 queueReminders(force: true)
             } catch JournalV2WorkActionError.staleContext {
                 schemaTwoWorkNotice = "勤務記録・設定・タイムゾーンが更新されました。操作内容を再確認してください。"
+            } catch WorktimePlanError.invalidEntry {
+                schemaTwoWorkNotice = "勤務予定が無効です。予定設定を確認してください。"
+            } catch WorkdayError.invalidProfile {
+                schemaTwoWorkNotice = "勤務設定を確認してください。"
             } catch JournalV2ClockInSettingsError.invalidReference {
                 schemaTwoWorkNotice = "参考終業時刻の設定を確認してください。"
             } catch JournalV2WorkActionError.invalidTransition {
@@ -164,7 +191,8 @@
             controller: inout JournalV2WorktimeController
         ) throws -> WorktimeGlance? {
             guard let displayed else { throw JournalV2WorkActionError.staleContext }
-            let latest = try schemaTwoClockInSettings(profile: profile)
+            let latest = try normalClockInSettings(at: sample.wall)
+            guard latest.profile == profile else { throw JournalV2WorkActionError.staleContext }
             return try controller.performConfirmedClockIn(
                 id: id, displayed: displayed, current: latest, matching: expected, sample: sample
             )

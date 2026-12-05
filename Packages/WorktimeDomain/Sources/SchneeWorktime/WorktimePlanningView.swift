@@ -6,6 +6,7 @@
     struct WorktimePlanningView: View {
         @AppStorage("worktimePlanV1") private var stored = ""
         @AppStorage("fixedWorktimeScheduleV1") private var fixed = ""
+        @AppStorage("applyWorktimePlanAtClockIn") private var applyPlan = false
         @State private var date = Date()
         @State private var weekday = 2
         @State private var notice: String?
@@ -17,10 +18,13 @@
         var body: some View {
             VStack(alignment: .leading, spacing: 12) {
                 Text("勤務予定").font(.title2)
-                Text("曜日別の予定と個別日の休日・休暇を管理します。勤務実績や打刻設定は変更しません。")
+                Text("曜日別の予定と個別日の休日・休暇を管理します。勤務実績は変更しません。")
                     .font(.caption)
                 if let plan {
                     Text("予定のタイムゾーン：\(plan.timeZoneID)").font(.caption)
+                    Toggle("通常始業時に固定勤務予定を適用", isOn: $applyPlan)
+                    Text("個別日を優先します。休日・休暇や予定なしの日は通常設定で勤務開始できます。")
+                        .font(.caption)
                     weekdayEditor(plan)
                     Divider()
                     dateEditor(plan)
