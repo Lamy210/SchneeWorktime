@@ -27,7 +27,7 @@
         @ObservedObject var model: DesktopModel
         let targetMinutes: Int
         let restMinutes: Int
-        var editingDay: Workday?
+        var editingDay: Workday? = nil
         @State private var expanded = false
         @State private var start = AttendanceClockDraft(day: Date(), time: "10:00")
         @State private var end = AttendanceClockDraft(day: Date(), time: "18:00")
@@ -152,7 +152,9 @@
             }
         }
 
-        private func resolvedProfile(_ profile: WorkdayProfile, at first: Int64, zone: TimeZone) throws -> WorkdayProfile {
+        private func resolvedProfile(
+            _ profile: WorkdayProfile, at first: Int64, zone: TimeZone
+        ) throws -> WorkdayProfile {
             guard let editingDay else {
                 return try profile.capturingReference(at: first, timeZoneID: zone.identifier, wallTime: nil)
             }
@@ -184,7 +186,9 @@
             end = clock(last)
             spans = editingDay.intervals.compactMap { interval in
                 guard interval.kind != .work, let end = interval.end else { return nil }
-                return AttendanceSpanDraft(start: clock(interval.start), end: clock(end), isBreak: interval.kind == .rest)
+                return AttendanceSpanDraft(
+                    start: clock(interval.start), end: clock(end), isBreak: interval.kind == .rest
+                )
             }
         }
 

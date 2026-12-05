@@ -28,7 +28,8 @@ struct JournalV2ManualAttendanceEditTests {
         let updated = try repository.commitCompletedAttendance(edit, now: 1002)
         #expect(updated.catalog.days.map(\.id) == [id])
         #expect(updated.catalog.manualAttendanceAudit.count == 2)
-        #expect(updated.catalog.manualAttendanceAudit.last?.previousIntervals == registered.catalog.days.first?.intervals)
+        let previous = updated.catalog.manualAttendanceAudit.last?.previousIntervals
+        #expect(previous == registered.catalog.days.first?.intervals)
         #expect(edit.preview.snapshot.recordedRest == 60)
         #expect(updated.version.revision == registered.version.revision + 1)
         #expect(try repository.load(now: 1002).catalog == updated.catalog)
