@@ -1,0 +1,112 @@
+#if os(macOS)
+    import Foundation
+    import SwiftUI
+    import WorktimeApplication
+
+    struct WorktimePlanningView: View {
+        @AppStorage("worktimePlanV1") private var stored = ""
+        @AppStorage("fixedWorktimeScheduleV1") private var fixed = ""
+        @State private var date = Date()
+        @State private var weekday = 2
+        @State private var notice: String?
+
+        private var plan: WorktimePlan? {
+            stored.isEmpty ? WorktimePlan(timeZoneID: TimeZone.current.identifier) : WorktimePlan(encoded: stored)
+        }
+
+        var body: some View {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("勤務予定").font(.title2)
+                Text("曜日別の予定と個別日の休日・休暇を管理します。勤務実績や打刻設定は変更しません。")
+                    .font(.caption)
+                if let plan {
+                    Text("予定のタイムゾーン：\(plan.timeZoneID)").font(.caption)
+                    weekdayEditor(plan)
+                    Divider()
+                    dateEditor(plan)
+                } else {
+                    Text("保存された予定を読み込めません。上書きせず設定を保全してください。")
+                        .foregroundStyle(.orange)
+                }
+                if let notice {
+                    Text(notice).font(.caption)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+
+        private func weekdayEditor(_ plan: WorktimePlan) -> some View {
+            VStack(alignment: .leading, spacing: 5) {
+                Text("曜日別テンプレート").font(.headline)
+                Picker("曜日", selection: $weekday) {
+                    ForEach(1 ... 7, id: \.self) { index in
+                        Text(["日", "月", "火", "水", "木", "金", "土"][index - 1]).tag(index)
+                    }
+                }
+                Text("設定：\(label(plan.weekdays[weekday]))")
+                Button("現在の固定勤務設定をテンプレートに登録") {
+                    updateWeekday(.fixed(fixed))
+                }
+                .disabled(FixedWorktimeSchedulePreference(encoded: fixed) == nil)
+                HStack {
+                    Button("休日") { updateWeekday(.holiday) }
+                    Button("予定なし") { updateWeekday(nil) }
+                }
+            }
+        }
+
+        private func dateEditor(_ plan: WorktimePlan) -> some View {
+            VStack(alignment: .leading, spacing: 5) {
+                Text("個別の日付").font(.headline)
+                DatePicker("対象日", selection: $date, displayedComponents: .date)
+                    .environment(\.timeZone, TimeZone(identifier: plan.timeZoneID) ?? .current)
+                Text("有効な予定：\(label(plan.entry(on: date)))")
+                Button("現在の固定勤務設定をこの日に登録") {
+                    updateDate(.fixed(fixed))
+                }
+                .disabled(FixedWorktimeSchedulePreference(encoded: fixed) == nil)
+                HStack {
+                    Button("休日") { updateDate(.holiday) }
+                    Button("休暇") { updateDate(.leave) }
+                    Button("曜日別予定に戻す") { updateDate(nil) }
+                }
+            }
+        }
+
+        private func label(_ entry: WorktimePlan.Entry?) -> String {
+            switch entry {
+            case let .fixed(encoded):
+                guard let value = FixedWorktimeSchedulePreference(encoded: encoded)?.schedule else {
+                    return "無効な勤務設定"
+                }
+                let suffix = value.endsNextDay ? "翌日 " : ""
+                return "\(value.start.formatted)〜\(suffix)\(value.end.formatted)・休憩\(value.restMinutes)分"
+            case .holiday: return "休日"
+            case .leave: return "休暇"
+            case nil: return "未設定"
+            }
+        }
+
+        private func updateWeekday(_ entry: WorktimePlan.Entry?) {
+            guard var plan else { return }
+            do {
+                try plan.setWeekday(weekday, entry: entry)
+                stored = try plan.encoded()
+                notice = "曜日別予定を保存しました。"
+            } catch {
+                notice = "予定を保存できません。設定を確認してください。"
+            }
+        }
+
+        private func updateDate(_ entry: WorktimePlan.Entry?) {
+            guard var plan else { return }
+            do {
+                try plan.setOverride(on: date, entry: entry)
+                stored = try plan.encoded()
+                notice = "個別日の予定を保存しました。"
+            } catch {
+                notice = "予定を保存できません。設定を確認してください。"
+            }
+        }
+    }
+#endif
