@@ -53,7 +53,7 @@ struct JournalV2CompletedAttendanceTests {
             let inspection = try JournalV2Backup.inspect(backup, now: 1302)
             #expect(inspection.catalog == reopened.catalog)
             let csv = try CatalogCSV.encode(catalog: reopened.catalog, version: reopened.version)
-            #expect(String(decoding: csv, as: UTF8.self).contains("manual_attendance"))
+            #expect(try #require(String(bytes: csv, encoding: .utf8)).contains("manual_attendance"))
         }
     }
 
