@@ -1,4 +1,5 @@
 #if os(macOS)
+    import AppKit
     import Foundation
     import SwiftUI
     import WorktimeApplication
@@ -8,6 +9,7 @@
         @ObservedObject var model: DesktopModel
         @State private var expanded = false
         @State private var unit: WorktimeSummaryUnit = .week
+        @State private var selectedDate = Date()
         @State private var summary: WorktimeSummary?
         @State private var notice: String?
 
@@ -24,7 +26,12 @@
                 .onChange(of: unit) { _, _ in
                     reload()
                 }
-                Button("現在の期間を読み込む") { reload() }
+                DatePicker("対象日", selection: $selectedDate, in: ...Date(), displayedComponents: .date)
+                Button("指定した期間を読み込む") { reload() }
+                Button("今日に戻る") {
+                    selectedDate = Date()
+                    reload()
+                }
                 if let notice {
                     Text(notice).font(.caption)
                 }
@@ -67,9 +74,27 @@
                 Text("日次不足合計：\(duration(value.dailyShortfall))")
                 Text("日次超過合計：\(duration(value.dailySurplus))")
                 Text("日次不足と超過は相殺しません。").font(.caption)
+                if value.period.unit == .month {
+                    WorktimeMonthCalendar(summary: value)
+                }
                 WorktimeDailyChart(summary: value)
+                Button("勤務報告をコピー") { copyReport(value) }
+                    .disabled(!current || model.reviewProposal != nil)
                 Button("この集計をCSVで保存") { export(value) }
                     .disabled(!current || model.reviewProposal != nil)
+            }
+        }
+
+        private func copyReport(_ value: WorktimeSummary) {
+            guard available, model.reviewProposal == nil, isCurrent(value) else { return }
+            do {
+                let current = try read(value.period, sample: DesktopModel.sample(), previous: value)
+                let report = try WorktimeReportText.encode(current, matching: value)
+                let pasteboard = NSPasteboard.general
+                pasteboard.clearContents()
+                notice = pasteboard.setString(report, forType: .string) ? "勤務報告をコピーしました。" : "コピーできません。"
+            } catch {
+                notice = "勤務記録が変わりました。集計を更新してください。"
             }
         }
 
@@ -111,7 +136,8 @@
             do {
                 let sample = try DesktopModel.sample()
                 let period = try WorktimeSummaryPeriod(
-                    containing: sample.wall, unit: unit, timeZoneID: TimeZone.current.identifier
+                    containing: min(sample.wall, Int64(selectedDate.timeIntervalSince1970)),
+                    unit: unit, timeZoneID: TimeZone.current.identifier
                 )
                 summary = try read(period, sample: sample)
             } catch {
@@ -126,6 +152,7 @@
                 let period = try value.period.adjacent(previous: previous)
                 guard period.start <= sample.wall else { return }
                 summary = try read(period, sample: sample, previous: value)
+                selectedDate = Date(timeIntervalSince1970: Double(period.start))
             } catch {
                 summary = nil
                 notice = "期間を移動できません。現在の期間から再読込してください。"
