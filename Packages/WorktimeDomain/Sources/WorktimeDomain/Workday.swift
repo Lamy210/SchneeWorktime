@@ -1,61 +1,5 @@
 import Foundation
 
-public enum WorkdayState: Sendable, Equatable {
-    case working, onBreak, ended
-}
-
-public enum WorkdayError: Error, Equatable {
-    case staleRevision, revisionOverflow, activeDayExists, noActiveDay
-    case duplicateID, invalidTransition, confirmationRequired, invalidEventTime
-    case zeroLengthInterval, notLatestEndedDay, invalidProfile
-}
-
-public struct WorkdayProfile: Sendable, Equatable {
-    public let target: Int64
-    public let expectedRest: Int64
-    public let reference: CapturedReference?
-
-    public init(target: Int64 = 25200, expectedRest: Int64 = 3600, reference: CapturedReference? = nil) throws {
-        guard target > 0, expectedRest >= 0 else { throw WorkdayError.invalidProfile }
-        self.target = target
-        self.expectedRest = expectedRest
-        self.reference = reference
-    }
-}
-
-public struct FutureRestPlan: Sendable, Equatable {
-    public let plan: RestPlan
-    public let revision: UInt64
-}
-
-public struct Workday: Sendable, Equatable {
-    public let id: UUID
-    public let profile: WorkdayProfile
-    public let state: WorkdayState
-    public let intervals: [RecordedInterval]
-    public internal(set) var revision: UInt64
-    public internal(set) var futureRestPlan: FutureRestPlan?
-
-    public func snapshot(now: Int64, uncertainty: [ObservationGap] = []) throws -> TimelineSnapshot {
-        guard let last = intervals.last, now >= last.start else { throw WorkdayError.invalidEventTime }
-        if let end = last.end, now < end {
-            throw WorkdayError.invalidEventTime
-        }
-        let evaluation = last.end ?? now
-        var relevant: [ObservationGap] = []
-        for gap in uncertainty {
-            guard gap.start < gap.end, gap.end <= now else { throw WorktimeError.invalidInterval }
-            if gap.start < evaluation {
-                relevant.append(.init(start: gap.start, end: min(gap.end, evaluation)))
-            }
-        }
-        return try Timeline.snapshot(
-            intervals: intervals, uncertainty: relevant, now: evaluation,
-            target: profile.target, expectedRest: profile.expectedRest, override: futureRestPlan?.plan
-        )
-    }
-}
-
 public enum WorkdayCommand: Sendable, Equatable {
     case clockIn(id: UUID, profile: WorkdayProfile)
     case startBreak, endBreak
@@ -72,6 +16,7 @@ public struct WorkdayCatalog: Sendable, Equatable {
     public private(set) var reviewAudit: [WorkdayReviewAudit] = []
     public private(set) var desiredDepartures: [UUID: Int64] = [:]
     public private(set) var manualAttendanceAudit: [ManualAttendanceAudit] = []
+    public private(set) var declaredRestAudit: [DeclaredRestAudit] = []
 
     public init() {}
 
@@ -166,7 +111,7 @@ public struct WorkdayCatalog: Sendable, Equatable {
             try close(&intervals, at: instant)
             state = .ended
         case let .resume(id):
-            guard day.id == id, day.state == .ended, let end = last.end else {
+            guard day.id == id, day.state == .ended, day.declaredRestTotal == nil, let end = last.end else {
                 throw WorkdayError.notLatestEndedDay
             }
             guard instant >= end else { throw WorkdayError.invalidEventTime }
@@ -305,6 +250,7 @@ public extension WorkdayCatalog {
         guard let day = days.first(where: { $0.id == dayID }) else {
             throw CatalogReviewError.unknownDay
         }
+        guard day.declaredRestTotal == nil else { throw WorkdayError.invalidTransition }
         _ = try snapshot(dayID: dayID, now: now)
         let result = try HistoryReview.resolve(
             intervals: day.intervals, uncertainty: observations[dayID] ?? [],
@@ -493,6 +439,25 @@ public extension WorkdayCatalog {
         days.removeAll { $0.id == id }
         days.insert(registration.day, at: registration.index)
         manualAttendanceAudit.append(registration.audit)
+        revision += 1
+    }
+}
+
+public extension WorkdayCatalog {
+    /// Completed records only. Clear the declaration before editing intervals or resuming work.
+    mutating func setDeclaredRestTotal(
+        dayID: UUID, total: Int64?, now: Int64, expected: ReviewVersion
+    ) throws {
+        try checkVersion(expected)
+        guard activeID == nil else { throw WorkdayError.activeDayExists }
+        guard revision < UInt64.max else { throw WorkdayError.revisionOverflow }
+        guard let index = days.firstIndex(where: { $0.id == dayID }) else { throw CatalogReviewError.unknownDay }
+        var day = days[index]
+        let audit = try day.updateDeclaredRest(
+            total, now: now, uncertainty: observations[dayID] ?? [], revision: revision + 1
+        )
+        days[index] = day
+        declaredRestAudit.append(audit)
         revision += 1
     }
 }

@@ -40,6 +40,10 @@
 
         var body: some View {
             DisclosureGroup("勤務・休憩のタイムライン") {
+                if let total = glance.day.declaredRestTotal {
+                    Text("休憩合計の申告：\(DepartureCountdown.duration(total))。区間には位置不明の休憩を含みます。")
+                        .font(.caption).foregroundStyle(.orange)
+                }
                 ForEach(Array(glance.day.intervals.enumerated()), id: \.offset) { _, interval in
                     VStack(alignment: .leading, spacing: 3) {
                         Label(kindLabel(interval.kind), systemImage: kindIcon(interval.kind))

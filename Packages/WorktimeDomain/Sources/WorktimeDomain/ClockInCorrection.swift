@@ -61,6 +61,7 @@ public extension WorkdayCatalog {
     ) throws -> ClockInCorrectionPreview {
         guard let index = days.firstIndex(where: { $0.id == dayID }) else { throw CatalogReviewError.unknownDay }
         let day = days[index]
+        guard day.declaredRestTotal == nil else { throw WorkdayError.invalidTransition }
         guard day.state == .ended, let first = day.intervals.first, first.kind == .work,
               let end = first.end, first.start == oldStart, newStart != oldStart,
               newStart < end, newStart <= now
