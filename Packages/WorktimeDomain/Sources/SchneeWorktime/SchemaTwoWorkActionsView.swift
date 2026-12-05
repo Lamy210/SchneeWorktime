@@ -146,7 +146,7 @@
                     model: model, targetMinutes: Int(day.profile.target / 60),
                     restMinutes: Int(day.profile.expectedRest / 60), editingDay: day
                 )
-                .id(day.id)
+                .id("\(day.id)-\(day.revision)")
             }
         }
 
