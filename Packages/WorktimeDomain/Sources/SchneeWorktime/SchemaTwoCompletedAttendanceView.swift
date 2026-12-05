@@ -27,7 +27,7 @@
         @ObservedObject var model: DesktopModel
         let targetMinutes: Int
         let restMinutes: Int
-        var editingDay: Workday? = nil
+        var editingDay: Workday?
         @State private var expanded = false
         @State private var start = AttendanceClockDraft(day: Date(), time: "10:00")
         @State private var end = AttendanceClockDraft(day: Date(), time: "18:00")
