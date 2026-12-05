@@ -24,11 +24,11 @@ struct JournalV2CSVTests {
             .map { $0.components(separatedBy: ",") }
     }
 
-    @Test func `empty schema two generation retains epoch and fourteen columns`() throws {
+    @Test func `empty schema two generation retains epoch and fifteen columns`() throws {
         try fixture { _, repository, initial in
             let output = try rows(repository.makeCSV(now: 100, matching: initial))
             #expect(output.count == 2)
-            #expect(output.allSatisfy { $0.count == 14 })
+            #expect(output.allSatisfy { $0.count == 15 })
             #expect(output[1][0] == "snapshot")
             #expect(output[1][12] == initial.version.epoch.uuidString)
             #expect(output[1][13] == "0")
@@ -52,7 +52,7 @@ struct JournalV2CSVTests {
             let reviewed = try repository.commitReview(proposal, now: 161)
             let csv = try repository.makeCSV(now: 170, matching: reviewed)
             let output = rows(csv)
-            #expect(output.allSatisfy { $0.count == 14 })
+            #expect(output.allSatisfy { $0.count == 15 })
             #expect(output[1][12] == reviewed.version.epoch.uuidString)
             #expect(output[1][13] == String(reviewed.version.revision))
             #expect(output.contains { $0[0] == "correction" })

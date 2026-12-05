@@ -8,7 +8,7 @@ public enum CatalogCSV {
         "record_type", "day_id", "day_revision", "state", "kind",
         "start_utc_epoch_seconds", "end_utc_epoch_seconds", "target_seconds", "expected_rest_seconds",
         "correction_revision", "observation_generation", "reviewed_at_utc_epoch_seconds",
-        "source_epoch", "source_revision"
+        "source_epoch", "source_revision", "declared_rest_total_seconds"
     ]
 
     public static func encode(_ session: CatalogSession) throws -> Data {
@@ -30,6 +30,10 @@ public enum CatalogCSV {
                 let fields = ["interval"] + prefix + [kind(interval.kind)] + times + profile
                 try append(fields + ["", "", "", epoch, revision], to: &data)
             }
+            if let total = day.declaredRestTotal {
+                let fields = ["declared_rest_total"] + prefix + ["unplaced", "", ""] + profile
+                try append(fields + ["", "", "", epoch, revision, String(total)], to: &data)
+            }
             for gap in catalog.observations[day.id] ?? [] {
                 let fields = ["unverified"] + prefix + ["", String(gap.start), String(gap.end)] + profile
                 try append(fields + ["", "", "", epoch, revision], to: &data)
@@ -41,6 +45,14 @@ public enum CatalogCSV {
                 audit.dayID.uuidString, "", "", "",
                 String(audit.startedAt), String(audit.endedAt), "", "",
                 String(audit.revision), "", String(audit.registeredAt), epoch, revision
+            ]
+            try append(fields, to: &data)
+        }
+        for audit in catalog.declaredRestAudit {
+            let fields = [
+                "declared_rest_change", audit.dayID.uuidString, "", "", audit.total == nil ? "cleared" : "declared",
+                "", "", "", "", String(audit.revision), "", String(audit.changedAt), epoch, revision,
+                audit.total.map(String.init) ?? ""
             ]
             try append(fields, to: &data)
         }
@@ -66,7 +78,8 @@ public enum CatalogCSV {
 
     private static func append(_ fields: [String], to data: inout Data) throws {
         // Fields are fixed tokens, UUIDs and integers only; no user-provided formula or free text.
-        let line = fields.joined(separator: ",") + "\r\n"
+        let columns = fields.count == 14 ? fields + [""] : fields
+        let line = columns.joined(separator: ",") + "\r\n"
         guard line.utf8.count <= BackupFile.maxBytes - data.count else { throw BackupFileError.tooLarge }
         data.append(contentsOf: line.utf8)
     }

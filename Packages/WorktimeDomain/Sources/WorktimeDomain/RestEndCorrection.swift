@@ -44,6 +44,7 @@ public extension WorkdayCatalog {
         dayID: UUID, old: Int64, new: Int64, boundary: RestBoundary, now: Int64
     ) throws -> RestEndCorrectionPreview {
         guard let day = days.first(where: { $0.id == dayID }) else { throw CatalogReviewError.unknownDay }
+        guard day.declaredRestTotal == nil else { throw WorkdayError.invalidTransition }
         _ = try snapshot(dayID: dayID, now: now)
         let gaps = observations[dayID] ?? []
         let result = try RestEndCorrection.calculate(
