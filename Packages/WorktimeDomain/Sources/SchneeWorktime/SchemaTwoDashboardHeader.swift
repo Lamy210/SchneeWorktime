@@ -12,6 +12,9 @@
             if let glance {
                 let summary = WorktimeDashboardSummary(glance)
                 VStack(alignment: .leading, spacing: 6) {
+                    if WorktimeDisplayDay.isPreviousEndedDay(glance.day, now: Date()) {
+                        Text("前回の勤務記録").font(.caption).foregroundStyle(.secondary)
+                    }
                     Label(stateLabel(summary.state), systemImage: stateIcon(summary.state))
                         .font(.headline)
                     goalContent(summary)
