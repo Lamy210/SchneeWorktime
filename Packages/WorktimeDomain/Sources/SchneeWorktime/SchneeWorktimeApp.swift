@@ -61,6 +61,9 @@
 
         private var menuTitle: String {
             if let glance = model.schemaTwoWorkGlance {
+                if WorktimeDisplayDay.isPreviousEndedDay(glance.day, now: Date()) {
+                    return "勤務開始前"
+                }
                 return DepartureCountdown(goal: glance.forecast.goal, observedAt: glance.observedAt).menuTitle
             }
             guard model.ready, let glance = model.glance else { return "SchneeWorktime" }
