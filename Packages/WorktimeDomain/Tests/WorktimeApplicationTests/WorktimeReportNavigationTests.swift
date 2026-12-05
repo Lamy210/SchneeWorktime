@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import WorktimeApplication
 import WorktimeDomain
-import WorktimeStore
+@testable import WorktimeStore
 
 struct WorktimeReportNavigationTests {
     private func instant(_ text: String) throws -> Int64 {
