@@ -30,3 +30,20 @@ The system SHALL distinguish explicitly declared rest totals with unknown placem
 #### Scenario: Known and unknown rest
 - **WHEN** 記録済み休憩45分を含む休憩合計60分を申告する
 - **THEN** 追加の休憩は15分として扱い、架空の開始・終了を生成しない
+
+#### Scenario: Rest total below recorded rest or above remaining work
+- **WHEN** 合計休憩が既知休憩より短い、または追加休憩が実働より長い
+- **THEN** 保存候補を拒否し、元の区間を維持する
+
+#### Scenario: Unknown placement and uncertain work
+- **WHEN** 未確認区間が残る勤務に休憩合計を入力する
+- **THEN** 初期実装は拒否し、未確認区間の明示的な訂正を先に要求する
+
+#### Scenario: Crossing time cannot be inferred
+- **WHEN** 位置不明の追加休憩がある
+- **THEN** 実働の合計値は計算してよいが、目標達成の正確な時刻を表示しない
+
+### Implementation gate
+Duration-only rest is not a timed interval. Before enabling persistence, validate Journal replay and backup/rollback,
+CSV with explicit unplaced-rest metadata, historical corrections, summary/calendar and timeline projections,
+and resume semantics. The pure calculation does not authorize durable writes.
