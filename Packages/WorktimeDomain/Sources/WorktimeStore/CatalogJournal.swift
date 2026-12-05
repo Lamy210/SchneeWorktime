@@ -80,6 +80,7 @@ enum JournalAction: Codable, Equatable {
     case correctRestStart(dayID: UUID, oldStart: Int64, newStart: Int64)
     case correctClockOut(dayID: UUID, oldEnd: Int64, newEnd: Int64)
     case correctClockIn(ClockInCorrectionRecord)
+    case registerCompletedAttendance(JournalCompletedAttendance)
 }
 
 struct JournalEvent: Codable, Equatable {
@@ -133,6 +134,10 @@ struct JournalEvent: Codable, Equatable {
             try catalog.commitClockOutCorrection(preview, now: now)
         case let .correctClockIn(record):
             try catalog.replayClockInCorrection(record, now: now)
+        case let .registerCompletedAttendance(record):
+            try catalog.registerCompletedAttendance(
+                id: record.id, draft: record.draft(), now: now, expected: catalog.reviewVersion
+            )
         }
     }
 }
@@ -149,8 +154,11 @@ struct CatalogJournal: Codable, Equatable {
         var catalog = WorkdayCatalog()
         for event in events {
             // The reserved exit is exclusively a schema-2 row, never legacy journal data.
-            if case .unobservedClockOut = event.action {
+            switch event.action {
+            case .unobservedClockOut, .registerCompletedAttendance:
                 throw CatalogPersistenceError.invalidJournal
+            default:
+                break
             }
             guard event.now <= now else { throw CatalogPersistenceError.futureEvent }
             let version = catalog.reviewVersion

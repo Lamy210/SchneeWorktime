@@ -71,6 +71,7 @@ public struct WorkdayCatalog: Sendable, Equatable {
     public private(set) var observations: [UUID: [ObservationGap]] = [:]
     public private(set) var reviewAudit: [WorkdayReviewAudit] = []
     public private(set) var desiredDepartures: [UUID: Int64] = [:]
+    public private(set) var manualAttendanceAudit: [ManualAttendanceAudit] = []
 
     public init() {}
 
@@ -475,5 +476,20 @@ public extension WorkdayCatalog {
             }
         }
         return result
+    }
+}
+
+public extension WorkdayCatalog {
+    /// Historical registration is separate from ordinary append-only clock-in.
+    /// No active session is allowed in the first implementation.
+    mutating func registerCompletedAttendance(
+        id: UUID, draft: CompletedAttendanceDraft, now: Int64, expected: ReviewVersion
+    ) throws {
+        try checkVersion(expected)
+        guard revision < UInt64.max else { throw WorkdayError.revisionOverflow }
+        let registration = try ManualAttendanceRegistration(catalog: self, id: id, draft: draft, now: now)
+        days.insert(registration.day, at: registration.index)
+        manualAttendanceAudit.append(registration.audit)
+        revision += 1
     }
 }
