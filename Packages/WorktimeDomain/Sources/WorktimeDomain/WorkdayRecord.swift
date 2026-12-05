@@ -57,7 +57,8 @@ public struct Workday: Sendable, Equatable {
         guard let declaredRestTotal else { return snapshot }
         guard state == .ended, relevant.isEmpty, futureRestPlan == nil else { throw WorkdayError.invalidTransition }
         return try CompletedRestTotalPreview(
-            snapshot: snapshot, declaredRest: declaredRestTotal, target: profile.target, expectedRest: profile.expectedRest
+            snapshot: snapshot, declaredRest: declaredRestTotal,
+            target: profile.target, expectedRest: profile.expectedRest
         ).snapshot
     }
 }
