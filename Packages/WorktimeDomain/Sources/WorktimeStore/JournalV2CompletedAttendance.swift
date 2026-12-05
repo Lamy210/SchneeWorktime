@@ -19,9 +19,11 @@ struct JournalCompletedAttendance: Codable, Equatable {
     let expectedRest: Int64
     let reference: CapturedReference?
     let nonworking: [Nonworking]
+    let replacing: Bool?
 
-    init(id: UUID, draft: CompletedAttendanceDraft) throws {
+    init(id: UUID, draft: CompletedAttendanceDraft, replacing: Bool = false) throws {
         self.id = id
+        self.replacing = replacing ? true : nil
         startedAt = draft.startedAt
         endedAt = draft.endedAt
         target = draft.profile.target
@@ -58,7 +60,8 @@ public struct JournalV2CompletedAttendanceProposal {
 public extension JournalV2Repository {
     /// Preview binds the new workday and its declaration to the entire journal generation.
     func previewCompletedAttendance(
-        id: UUID, draft: CompletedAttendanceDraft, now: Int64, matching session: JournalV2Session
+        id: UUID, draft: CompletedAttendanceDraft, now: Int64, matching session: JournalV2Session,
+        replacing: Bool = false
     ) throws -> JournalV2CompletedAttendanceProposal {
         let current = try revalidate(session, now: now)
         guard current.catalog.activeID == nil, current.checkpoint == nil else {
@@ -67,13 +70,17 @@ public extension JournalV2Repository {
         guard current.journalCapacity.remainingEvents > 0 else {
             throw CatalogPersistenceError.eventLimit
         }
-        let record = try JournalCompletedAttendance(id: id, draft: draft)
+        let record = try JournalCompletedAttendance(id: id, draft: draft, replacing: replacing)
         var proposed = current.catalog
         try proposed.registerCompletedAttendance(
-            id: id, draft: draft, now: now, expected: proposed.reviewVersion
+            id: id, draft: draft, now: now, expected: proposed.reviewVersion, replacing: replacing
         )
-        return try JournalV2CompletedAttendanceProposal(
-            version: current.version, preview: draft.preview(in: current.catalog, now: now),
+        guard let day = proposed.days.first(where: { $0.id == id }) else {
+            throw JournalMigrationError.verificationFailed
+        }
+        let preview = try CompletedAttendancePreview(intervals: day.intervals, snapshot: day.snapshot(now: now))
+        return JournalV2CompletedAttendanceProposal(
+            version: current.version, preview: preview,
             dayID: id, record: record, source: current, preparedAt: now
         )
     }
@@ -87,7 +94,8 @@ public extension JournalV2Repository {
         guard current.checkpoint == nil else { throw WorkdayError.activeDayExists }
         var proposed = current.catalog
         try proposed.registerCompletedAttendance(
-            id: proposal.dayID, draft: proposal.record.draft(), now: now, expected: proposed.reviewVersion
+            id: proposal.dayID, draft: proposal.record.draft(), now: now, expected: proposed.reviewVersion,
+            replacing: proposal.record.replacing == true
         )
         return try commitVerified(
             JournalEvent(action: .registerCompletedAttendance(proposal.record), now: now),

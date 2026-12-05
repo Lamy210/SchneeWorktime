@@ -11,12 +11,14 @@
                 expected.canAppend && (expected.day == nil || expected.day?.state == .ended)
         }
 
-        func previewCompletedAttendance(_ draft: CompletedAttendanceDraft) throws -> CompletedAttendanceIntent {
+        func previewCompletedAttendance(
+            _ draft: CompletedAttendanceDraft, replacing dayID: UUID? = nil
+        ) throws -> CompletedAttendanceIntent {
             guard schemaTwoCompletedAttendanceEnabled, let current = schemaTwoWorkSession,
                   let context = schemaTwoActionContext
             else { throw JournalV2WorkActionError.staleContext }
             return try current.previewCompletedAttendance(
-                id: UUID(), draft: draft, matching: context, sample: Self.sample()
+                id: dayID ?? UUID(), draft: draft, matching: context, sample: Self.sample(), replacing: dayID != nil
             )
         }
 

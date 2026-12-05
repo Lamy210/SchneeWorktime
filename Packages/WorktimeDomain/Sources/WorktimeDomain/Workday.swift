@@ -483,11 +483,14 @@ public extension WorkdayCatalog {
     /// Historical registration is separate from ordinary append-only clock-in.
     /// No active session is allowed in the first implementation.
     mutating func registerCompletedAttendance(
-        id: UUID, draft: CompletedAttendanceDraft, now: Int64, expected: ReviewVersion
+        id: UUID, draft: CompletedAttendanceDraft, now: Int64, expected: ReviewVersion, replacing: Bool = false
     ) throws {
         try checkVersion(expected)
         guard revision < UInt64.max else { throw WorkdayError.revisionOverflow }
-        let registration = try ManualAttendanceRegistration(catalog: self, id: id, draft: draft, now: now)
+        let registration = try ManualAttendanceRegistration(
+            catalog: self, id: id, draft: draft, now: now, replacing: replacing
+        )
+        days.removeAll { $0.id == id }
         days.insert(registration.day, at: registration.index)
         manualAttendanceAudit.append(registration.audit)
         revision += 1
