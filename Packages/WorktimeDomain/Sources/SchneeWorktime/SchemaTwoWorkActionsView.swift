@@ -11,6 +11,8 @@
         @AppStorage("nextDayTargetMinutes") private var targetMinutes = 420
         @AppStorage("nextDayRestMinutes") private var restMinutes = 60
         @AppStorage("fixedWorktimeScheduleV1") private var fixedSchedule = ""
+        @AppStorage("applyWorktimePlanAtClockIn") private var applyPlan = false
+        @AppStorage("worktimePlanV1") private var storedPlan = ""
         @State private var editingFixedSchedule = false
         @State private var targetDraft = ""
         @State private var restDraft = ""
@@ -286,11 +288,11 @@
         }
 
         func clockInNow(matching expected: JournalV2WorkActionContext) {
-            guard pending == nil, validProfile, expected.canOpenWorkday, let profile = effectiveProfile else { return }
+            guard pending == nil, validProfile, expected.canOpenWorkday else { return }
             do {
-                let settings = try model.schemaTwoClockInSettings(profile: profile)
+                let settings = try model.normalClockInSettings(at: DesktopModel.sample().wall)
                 confirmationNotice = nil
-                model.performSchemaTwoWork(.clockIn(id: UUID(), profile: profile), matching: expected,
+                model.performSchemaTwoWork(.clockIn(id: UUID(), profile: settings.profile), matching: expected,
                                            clockInSettings: settings)
             } catch {
                 confirmationNotice = "勤務開始設定を確認してください。"
@@ -317,6 +319,9 @@
                     EmptyView()
                 }
             } else {
+                if applyPlan {
+                    WorktimeTodayPlanLabel(encoded: storedPlan)
+                }
                 Button("勤務開始") { clockInNow(matching: expected) }
                     .buttonStyle(.borderedProminent)
                     .disabled(!expected.canOpenWorkday || !validProfile || pending != nil)
