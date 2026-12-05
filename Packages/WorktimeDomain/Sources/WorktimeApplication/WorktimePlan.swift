@@ -18,7 +18,7 @@ package struct WorktimePlan: Codable, Equatable, Sendable {
     }
 
     package init?(encoded: String) {
-        guard encoded.utf8.count <= 262144,
+        guard encoded.utf8.count <= 262_144,
               let decoded = try? JSONDecoder().decode(Self.self, from: Data(encoded.utf8)),
               decoded.version == 1, TimeZone(identifier: decoded.timeZoneID) != nil,
               decoded.weekdays.keys.allSatisfy({ (1 ... 7).contains($0) }),
@@ -33,7 +33,7 @@ package struct WorktimePlan: Codable, Equatable, Sendable {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         let data = try encoder.encode(self)
-        guard data.count <= 262144, let result = String(bytes: data, encoding: .utf8) else {
+        guard data.count <= 262_144, let result = String(bytes: data, encoding: .utf8) else {
             throw WorktimePlanError.invalidEntry
         }
         return result
