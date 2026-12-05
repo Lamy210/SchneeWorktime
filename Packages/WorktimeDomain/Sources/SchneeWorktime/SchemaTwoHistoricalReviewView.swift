@@ -50,6 +50,10 @@
             return VStack(alignment: .leading, spacing: 8) {
                 Text("選択中：\(label(day.intervals.first?.start ?? 0))").font(.headline)
                 WorktimeRecordTimeline(glance: selected.glance)
+                SchemaTwoCompletedAttendanceView(
+                    model: model, targetMinutes: Int(day.profile.target / 60),
+                    restMinutes: Int(day.profile.expectedRest / 60), editingDay: day
+                )
                 SchemaTwoHistoricalGapEditor(model: model, historical: selected, onSaved: didSave)
                 SchemaTwoRestBoundaryView(
                     model: model, day: day, boundary: .start, historical: selected, onSaved: didSave

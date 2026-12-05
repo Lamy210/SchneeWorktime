@@ -37,7 +37,8 @@ public enum CatalogCSV {
         }
         for audit in catalog.manualAttendanceAudit {
             let fields = [
-                "manual_attendance", audit.dayID.uuidString, "", "", "",
+                audit.previousIntervals == nil ? "manual_attendance" : "manual_attendance_correction",
+                audit.dayID.uuidString, "", "", "",
                 String(audit.startedAt), String(audit.endedAt), "", "",
                 String(audit.revision), "", String(audit.registeredAt), epoch, revision
             ]

@@ -136,7 +136,8 @@ struct JournalEvent: Codable, Equatable {
             try catalog.replayClockInCorrection(record, now: now)
         case let .registerCompletedAttendance(record):
             try catalog.registerCompletedAttendance(
-                id: record.id, draft: record.draft(), now: now, expected: catalog.reviewVersion
+                id: record.id, draft: record.draft(), now: now, expected: catalog.reviewVersion,
+                replacing: record.replacing == true
             )
         }
     }

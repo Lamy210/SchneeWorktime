@@ -141,6 +141,11 @@
         private var clockBoundaryControls: some View {
             if let day = model.schemaTwoWorkGlance?.day, day.state == .ended {
                 SchemaTwoClockBoundaryView(model: model, day: day)
+                SchemaTwoCompletedAttendanceView(
+                    model: model, targetMinutes: Int(day.profile.target / 60),
+                    restMinutes: Int(day.profile.expectedRest / 60), editingDay: day
+                )
+                .id(day.id)
             }
         }
 

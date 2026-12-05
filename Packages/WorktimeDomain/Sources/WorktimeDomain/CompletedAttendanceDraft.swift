@@ -19,12 +19,16 @@ public struct CompletedAttendanceDraft: Sendable, Equatable {
     }
 
     public func preview(in catalog: WorkdayCatalog, now: Int64) throws -> CompletedAttendancePreview {
+        try preview(in: catalog, now: now, excluding: nil)
+    }
+
+    func preview(in catalog: WorkdayCatalog, now: Int64, excluding: UUID?) throws -> CompletedAttendancePreview {
         let supported = -2_208_988_800 ... Int64(253_402_300_799)
         guard supported.contains(startedAt), supported.contains(endedAt),
               startedAt < endedAt, endedAt <= now
         else { throw CompletedAttendanceDraftError.invalidBounds }
         try profile.reference?.validate(startedAt: startedAt)
-        for day in catalog.days {
+        for day in catalog.days where day.id != excluding {
             guard let first = day.intervals.first else { throw WorkdayError.invalidEventTime }
             let lastEnd = day.intervals.last?.end
             if first.start < endedAt, lastEnd.map({ $0 > startedAt }) ?? true {
@@ -63,4 +67,9 @@ public struct CompletedAttendanceDraft: Sendable, Equatable {
 public struct CompletedAttendancePreview: Sendable {
     public let intervals: [RecordedInterval]
     public let snapshot: TimelineSnapshot
+
+    package init(intervals: [RecordedInterval], snapshot: TimelineSnapshot) {
+        self.intervals = intervals
+        self.snapshot = snapshot
+    }
 }

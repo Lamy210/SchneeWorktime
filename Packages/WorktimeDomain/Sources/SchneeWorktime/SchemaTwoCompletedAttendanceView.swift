@@ -27,6 +27,7 @@
         @ObservedObject var model: DesktopModel
         let targetMinutes: Int
         let restMinutes: Int
+        var editingDay: Workday?
         @State private var expanded = false
         @State private var start = AttendanceClockDraft(day: Date(), time: "10:00")
         @State private var end = AttendanceClockDraft(day: Date(), time: "18:00")
@@ -37,15 +38,13 @@
         @State private var notice: String?
 
         private var draft: CompletedAttendanceDraft? {
-            let zone = TimeZone.current
+            let zone = editingDay?.profile.reference.flatMap { TimeZone(identifier: $0.timeZoneID) } ?? .current
             var calendar = Calendar(identifier: .gregorian)
             calendar.timeZone = zone
             guard let first = start.instant(calendar: calendar), let last = end.instant(calendar: calendar),
                   let targetValue = Int(target), let restValue = Int(plannedRest),
                   let settings = try? NextDaySettings(targetMinutes: targetValue, restMinutes: restValue),
-                  let profile = try? settings.profile.capturingReference(
-                      at: first, timeZoneID: zone.identifier, wallTime: nil
-                  )
+                  let profile = try? resolvedProfile(settings.profile, at: first, zone: zone)
             else { return nil }
             var nonworking: [RecordedInterval] = []
             for span in spans {
@@ -60,8 +59,8 @@
         }
 
         var body: some View {
-            DisclosureGroup("終了済みの勤務を登録", isExpanded: $expanded) {
-                Text("打刻を忘れた勤務を、実際の時刻で申告します。勤務中は登録できません。")
+            DisclosureGroup(editingDay == nil ? "終了済みの勤務を登録" : "勤務記録を一括訂正", isExpanded: $expanded) {
+                Text("実際の時刻を申告します。一括訂正は手動登録済みの勤務に限定します。")
                     .font(.caption)
                 clockField("勤務開始", value: $start)
                 clockField("勤務終了", value: $end)
@@ -69,14 +68,17 @@
                 HStack {
                     Text("当日の実働目標（分）")
                     TextField("420", text: $target).accessibilityLabel("当日の実働目標")
+                        .disabled(editingDay != nil)
                 }
                 HStack {
                     Text("当日の標準休憩（分）")
                     TextField("60", text: $plannedRest).accessibilityLabel("当日の標準休憩")
+                        .disabled(editingDay != nil)
                 }
                 Text("標準休憩は予定です。実際の休憩は上の区間で登録してください。")
                     .font(.caption)
-                Text("タイムゾーン：\(TimeZone.current.identifier)").font(.caption)
+                Text("タイムゾーン：\(editingDay?.profile.reference?.timeZoneID ?? TimeZone.current.identifier)")
+                    .font(.caption)
                 Button("登録内容を確認") { prepare() }
                     .disabled(draft == nil || !model.schemaTwoCompletedAttendanceEnabled)
                 if let proposal {
@@ -88,11 +90,13 @@
             }
             .onChange(of: expanded) { _, open in
                 if open, target.isEmpty {
-                    target = String(targetMinutes)
-                    plannedRest = String(restMinutes)
+                    loadInitialDraft()
                 }
             }
             .disabled(!model.schemaTwoCompletedAttendanceEnabled)
+            .environment(\.timeZone, editingDay?.profile.reference.flatMap {
+                TimeZone(identifier: $0.timeZoneID)
+            } ?? .current)
         }
 
         private var spanEditor: some View {
@@ -148,12 +152,48 @@
             }
         }
 
+        private func resolvedProfile(_ profile: WorkdayProfile, at first: Int64, zone: TimeZone) throws -> WorkdayProfile {
+            guard let editingDay else {
+                return try profile.capturingReference(at: first, timeZoneID: zone.identifier, wallTime: nil)
+            }
+            guard let reference = editingDay.profile.reference else { return editingDay.profile }
+            if reference.startedAt == first {
+                return editingDay.profile
+            }
+            return try editingDay.profile.capturingReference(
+                at: first, timeZoneID: reference.timeZoneID, wallTime: reference.wallTime
+            )
+        }
+
+        private func loadInitialDraft() {
+            target = String(targetMinutes)
+            plannedRest = String(restMinutes)
+            guard let editingDay, let first = editingDay.intervals.first?.start,
+                  let last = editingDay.intervals.last?.end
+            else { return }
+            let zone = editingDay.profile.reference.flatMap { TimeZone(identifier: $0.timeZoneID) } ?? .current
+            let formatter = DateFormatter()
+            formatter.calendar = Calendar(identifier: .gregorian)
+            formatter.timeZone = zone
+            formatter.dateFormat = "HH:mm"
+            func clock(_ instant: Int64) -> AttendanceClockDraft {
+                let date = Date(timeIntervalSince1970: Double(instant))
+                return AttendanceClockDraft(day: date, time: formatter.string(from: date))
+            }
+            start = clock(first)
+            end = clock(last)
+            spans = editingDay.intervals.compactMap { interval in
+                guard interval.kind != .work, let end = interval.end else { return nil }
+                return AttendanceSpanDraft(start: clock(interval.start), end: clock(end), isBreak: interval.kind == .rest)
+            }
+        }
+
         private func prepare() {
             proposal = nil
             notice = nil
             guard let draft else { return }
             do {
-                proposal = try model.previewCompletedAttendance(draft)
+                proposal = try model.previewCompletedAttendance(draft, replacing: editingDay?.id)
             } catch {
                 notice = "日時、休憩の重複、既存の勤務記録、保存容量を確認してください。"
             }

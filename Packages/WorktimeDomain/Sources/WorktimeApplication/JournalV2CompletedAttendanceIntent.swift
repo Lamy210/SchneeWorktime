@@ -12,13 +12,13 @@ public struct CompletedAttendanceIntent {
 public extension JournalV2WorktimeController {
     func previewCompletedAttendance(
         id: UUID, draft: CompletedAttendanceDraft, matching expected: JournalV2WorkActionContext,
-        sample: ClockSample
+        sample: ClockSample, replacing: Bool = false
     ) throws -> CompletedAttendanceIntent {
         guard expected == workActionContext else { throw JournalV2WorkActionError.staleContext }
         var checked = clock
         _ = try checked.advance(to: sample)
         let proposal = try repository.previewCompletedAttendance(
-            id: id, draft: draft, now: sample.wall, matching: session
+            id: id, draft: draft, now: sample.wall, matching: session, replacing: replacing
         )
         return CompletedAttendanceIntent(draft: draft, preview: proposal.preview, context: expected, proposal: proposal)
     }
