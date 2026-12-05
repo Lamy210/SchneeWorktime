@@ -48,14 +48,7 @@ public enum CatalogCSV {
             ]
             try append(fields, to: &data)
         }
-        for audit in catalog.declaredRestAudit {
-            let fields = [
-                "declared_rest_change", audit.dayID.uuidString, "", "", audit.total == nil ? "cleared" : "declared",
-                "", "", "", "", String(audit.revision), "", String(audit.changedAt), epoch, revision,
-                audit.total.map(String.init) ?? ""
-            ]
-            try append(fields, to: &data)
-        }
+        try appendDeclaredRestAudit(catalog, epoch: epoch, revision: revision, to: &data)
         for audit in catalog.reviewAudit {
             let review = audit.review
             let recordType = switch audit.origin {
@@ -74,6 +67,19 @@ public enum CatalogCSV {
             try append(fields, to: &data)
         }
         return data
+    }
+
+    private static func appendDeclaredRestAudit(
+        _ catalog: WorkdayCatalog, epoch: String, revision: String, to data: inout Data
+    ) throws {
+        for audit in catalog.declaredRestAudit {
+            let fields = [
+                "declared_rest_change", audit.dayID.uuidString, "", "", audit.total == nil ? "cleared" : "declared",
+                "", "", "", "", String(audit.revision), "", String(audit.changedAt), epoch, revision,
+                audit.total.map(String.init) ?? ""
+            ]
+            try append(fields, to: &data)
+        }
     }
 
     private static func append(_ fields: [String], to data: inout Data) throws {

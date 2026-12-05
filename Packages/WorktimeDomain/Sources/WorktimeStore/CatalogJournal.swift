@@ -135,6 +135,13 @@ struct JournalEvent: Codable, Equatable {
             try catalog.commitClockOutCorrection(preview, now: now)
         case let .correctClockIn(record):
             try catalog.replayClockInCorrection(record, now: now)
+        case .declareRestTotal, .registerCompletedAttendance:
+            try applyCompletedAttendance(to: &catalog)
+        }
+    }
+
+    private func applyCompletedAttendance(to catalog: inout WorkdayCatalog) throws {
+        switch action {
         case let .declareRestTotal(dayID, total):
             try catalog.setDeclaredRestTotal(dayID: dayID, total: total, now: now, expected: catalog.reviewVersion)
         case let .registerCompletedAttendance(record):
@@ -142,6 +149,8 @@ struct JournalEvent: Codable, Equatable {
                 id: record.id, draft: record.draft(), now: now, expected: catalog.reviewVersion,
                 replacing: record.replacing == true
             )
+        default:
+            throw CatalogPersistenceError.invalidJournal
         }
     }
 }
