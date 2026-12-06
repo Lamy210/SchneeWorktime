@@ -209,7 +209,7 @@
             notice = nil
             guard let draft else { return }
             do {
-                proposal = try model.previewCompletedAttendance(draft, replacing: editingDay?.id)
+                proposal = try model.previewCompletedAttendance(draft, replacing: editingDay)
             } catch {
                 notice = "日時、休憩の重複、既存の勤務記録、保存容量を確認してください。"
             }

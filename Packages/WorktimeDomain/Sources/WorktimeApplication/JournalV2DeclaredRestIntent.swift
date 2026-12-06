@@ -8,7 +8,10 @@ public struct DeclaredRestIntent {
 }
 
 public extension JournalV2WorktimeController {
-    func previewDeclaredRest(dayID: UUID, total: Int64?, sample: ClockSample) throws -> DeclaredRestIntent {
+    func previewDeclaredRest(
+        dayID: UUID, total: Int64?, sample: ClockSample, displayedDay: Workday? = nil
+    ) throws -> DeclaredRestIntent {
+        try requireDisplayedDay(displayedDay, id: dayID)
         var checked = clock
         _ = try checked.advance(to: sample)
         let proposal = try repository.previewDeclaredRest(
