@@ -14,8 +14,8 @@
             if let originalInstant {
                 let original = Date(timeIntervalSince1970: Double(originalInstant))
                 let components = calendar.dateComponents([.hour, .minute], from: original)
-                if calendar.isDate(original, inSameDayAs: day),
-                   components.hour == clock.hour, components.minute == clock.minute {
+                let sameMinute = components.hour == clock.hour && components.minute == clock.minute
+                if calendar.isDate(original, inSameDayAs: day), sameMinute {
                     return originalInstant
                 }
             }
