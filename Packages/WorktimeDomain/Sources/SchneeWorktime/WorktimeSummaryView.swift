@@ -97,6 +97,7 @@
                 Text("日次不足と超過は相殺しません。").font(.caption)
                 if value.period.unit == .month {
                     WorktimeMonthCalendar(summary: value)
+                    WorktimePlanComparisonView(summary: value)
                 }
                 WorktimeDailyChart(summary: value)
                 Button("勤務報告をコピー") { copyReport(value) }
