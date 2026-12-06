@@ -7,6 +7,7 @@ from scripts.release.audit_worktime_release import (
     GATES,
     MATRIX,
     check_record,
+    blocking_records,
     matrix_p0,
     parse_evidence,
 )
@@ -139,6 +140,25 @@ class ReleaseAuditTests(unittest.TestCase):
         ])
         with self.assertRaisesRegex(AuditError, "URLs"):
             check_record(evidence, {"AC-01", "AC-02"})
+
+    def test_blocker_report_lists_incomplete_and_stale_records(self):
+        evidence = fixture()
+        evidence["p0"]["AC-01"] = entry("passed", sha=OTHER_SHA, tests=["Tests/File.swift"], links=[LINK])
+        evidence["release_gates"]["openspec_strict"] = entry("passed", sha=SHA, links=[LINK])
+        result = blocking_records(evidence, {"AC-01", "AC-02"}, SHA)
+        reasons = {value["id"]: value["reason"] for value in result}
+        self.assertEqual(reasons["AC-01"], "stale_source")
+        self.assertEqual(reasons["AC-02"], "blocked")
+        self.assertNotIn("openspec_strict", reasons)
+        self.assertEqual(len(result), len(GATES) + 1)
+
+    def test_blocker_report_requires_valid_source_and_inventory(self):
+        with self.assertRaisesRegex(AuditError, "source SHA"):
+            blocking_records(fixture(), {"AC-01", "AC-02"}, "main")
+        evidence = fixture()
+        del evidence["p0"]["AC-01"]
+        with self.assertRaisesRegex(AuditError, "coverage mismatch"):
+            blocking_records(evidence, {"AC-01", "AC-02"}, SHA)
 
     def test_records_must_not_gain_unreviewed_fields(self):
         evidence = copy.deepcopy(fixture())
