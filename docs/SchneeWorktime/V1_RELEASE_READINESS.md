@@ -2,6 +2,26 @@
 
 ## 判定: NO-GO（検証未完了）
 
+## 2026-12-07 RC再監査
+
+- 確認時点のmain: `a0cc0785a974edd17b7a0fd4cbc539aa87a590a4`（#199統合）。
+- 最新確認済みDraft Pre-release: `v1.0.0-rc.23.1`、source `084866aa969ff9bdb8dac1dc1f0b0872fb32c51a`。
+- [候補生成run 47666834360](https://github.com/Lamy210/SchneeWorktime/actions/runs/47666834360) のBuild ad-hoc macOS candidateとRegister verified RC draftは両方success。テスト・releaseビルド、容量ストレス、artifact検証、登録が成功したCI証跡。
+- GitHub Releases API上のZIP `SchneeWorktime-1.0.0-macos-arm64-adhoc.zip` は1,952,332 bytes、digest `sha256:28d1a135c038b01e894bbeb2933384a72939cf0c242757cf433182ee327711e2`。candidate.jsonとSHA256SUMSも登録済み。これは登録されたdigestであり、実機にダウンロードしたファイルの独立照合ではない。
+- mainと候補のSHAは異なる。最新統合後の正確な候補を再生成し、全必須CI・macOS実機を確認する。Draftを公開・上書きしない。
+- P0: 148件（145 unverified、3 blocked、0 passed）。横断ゲート: 8件（5 unverified、3 blocked、0 passed）。AC-31/74/134、recovery_fault_injection/data_erasure/journal_capacityは未達。機能PRのCI成功を受入証跡の合格へ置換しない。
+- 最新RCを作る前に#200〜#205のCIと統合を確認し、仕様変更の競合を解消する。
+- 正式公開の既存ゲートは変更しない。Apple Developer ID/公証なしのad-hoc配布方針を維持する。
+
+全未達条件をJSONで一括表示する診断:
+
+```bash
+python3 scripts/release/audit_worktime_release.py --report-blockers --source-sha "$(git rev-parse HEAD)"
+```
+
+未達または別SHAの証跡が1件でもあれば終了コード1。全件合格でも独立した公開承認は必要。
+
+
 ## 2026-11-29 再監査（#164統合時点）
 
 確認対象は main `122490b9618f422113ce7e7418f75fbcdf8a046f`。以下はその時点の証跡であり、後続の統合状況と区別する。リリース判定は **NO-GO**。

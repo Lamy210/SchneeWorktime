@@ -145,16 +145,50 @@ def check_record(
     return counts
 
 
+def blocking_records(record: Any, p0: set[str], source_sha: str) -> list[dict[str, str]]:
+    """Report all blockers without weakening the existing complete-mode gate."""
+    if SHA.fullmatch(source_sha) is None:
+        raise AuditError("blocker report requires a 40-character lowercase source SHA")
+    check_record(record, p0)
+    result: list[dict[str, str]] = []
+    for group in ("p0", "release_gates"):
+        for name, value in sorted(record[group].items()):
+            reason = value["status"]
+            if reason == "passed":
+                if value["source_sha"] == source_sha:
+                    continue
+                reason = "stale_source"
+            result.append({
+                "group": group, "id": name, "reason": reason, "note": value["note"],
+            })
+    return result
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--matrix", type=Path, default=MATRIX)
     parser.add_argument("--evidence", type=Path, default=EVIDENCE)
     parser.add_argument("--require-complete", action="store_true")
     parser.add_argument("--source-sha")
+    parser.add_argument("--report-blockers", action="store_true",
+                        help="report all incomplete/stale entries as JSON and exit nonzero if any")
     args = parser.parse_args(argv)
     try:
         p0 = matrix_p0(args.matrix.read_text(encoding="utf-8"))
         record = parse_evidence(args.evidence.read_text(encoding="utf-8"))
+        if args.report_blockers:
+            if args.source_sha is None:
+                raise AuditError("--report-blockers requires --source-sha")
+            blockers = blocking_records(record, p0, args.source_sha)
+            print(json.dumps({
+                "source_sha": args.source_sha, "blocker_count": len(blockers),
+                "blockers": blockers, "independent_approval_required": True,
+            }, ensure_ascii=False, indent=2))
+            if blockers:
+                return 1
+            if args.require_complete:
+                check_record(record, p0, require_complete=True, source_sha=args.source_sha)
+            return 0
         counts = check_record(
             record, p0, require_complete=args.require_complete,
             source_sha=args.source_sha,
