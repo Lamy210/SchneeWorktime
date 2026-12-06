@@ -12,6 +12,7 @@
         @State private var page: JournalV2ReadOnlyInspection?
         @State private var notice: String?
         @State private var confirmWriteMode = false
+        @AppStorage("worktimeQuickActivation") private var quickActivation = false
 
         private var displayed: JournalV2ReadOnlyInspection? {
             page ?? model.schemaTwoInspection
@@ -34,11 +35,7 @@
                     Text(notice).font(.caption).foregroundStyle(.orange)
                 }
                 SchemaTwoReservedExitView(model: model)
-                Button("勤務記録モードを開始") {
-                    confirmWriteMode = true
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(model.schemaTwoWorkBusy || model.choosingBackupDestination || model.maintenanceInProgress)
+                activationControls
                 if let status = model.schemaTwoWorkNotice {
                     Text(status).font(.caption).foregroundStyle(.orange)
                 }
@@ -65,6 +62,23 @@
                 page = nil
                 notice = nil
             }
+        }
+
+        @ViewBuilder
+        private var activationControls: some View {
+            Button("勤務記録モードを開始") {
+                if quickActivation {
+                    model.activateSchemaTwoWorkSession(createNew: false)
+                } else {
+                    confirmWriteMode = true
+                }
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(model.schemaTwoWorkBusy || model.choosingBackupDestination || model.maintenanceInProgress)
+            Toggle("次回から開始時の確認を省略", isOn: $quickActivation)
+                .font(.caption)
+            Text("毎回、勤務記録モードの開始ボタンを押す必要があります。自動打刻はしません。")
+                .font(.caption)
         }
 
         @ViewBuilder
