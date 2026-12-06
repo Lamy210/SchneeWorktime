@@ -148,7 +148,7 @@
                     model: model, targetMinutes: Int(day.profile.target / 60),
                     restMinutes: Int(day.profile.expectedRest / 60), editingDay: day
                 )
-                .id(day.id)
+                .id("\(day.id)-\(day.revision)")
             }
         }
 
@@ -326,7 +326,7 @@
                 Button("勤務開始") { clockInNow(matching: expected) }
                     .buttonStyle(.borderedProminent)
                     .disabled(!expected.canOpenWorkday || !validProfile || pending != nil)
-                if let day = expected.day, day.state == .ended {
+                if let day = expected.day, canOfferResume(day) {
                     Button("直前の勤務を再開") { prepare(.resume, context: expected) }
                         .disabled(!expected.canOpenWorkday || pending != nil || day.declaredRestTotal != nil)
                 }
@@ -353,6 +353,10 @@
         func performBreak(_ command: WorkdayCommand, matching expected: JournalV2WorkActionContext) {
             guard pending == nil, !exitReserve, expected.canAppend else { return }
             model.performSchemaTwoWork(command, matching: expected)
+        }
+
+        func canOfferResume(_ day: Workday) -> Bool {
+            day.state == .ended && !WorktimeDisplayDay.isPreviousEndedDay(day, now: Date())
         }
 
         func resumeLabel(_ expected: JournalV2WorkActionContext) -> String {
