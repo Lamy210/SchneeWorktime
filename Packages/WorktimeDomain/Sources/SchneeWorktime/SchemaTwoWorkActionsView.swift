@@ -140,6 +140,7 @@
         @ViewBuilder
         private var clockBoundaryControls: some View {
             if let day = model.schemaTwoWorkGlance?.day, day.state == .ended {
+                SchemaTwoDeclaredRestView(model: model, day: day)
                 SchemaTwoClockBoundaryView(model: model, day: day)
                 SchemaTwoCompletedAttendanceView(
                     model: model, targetMinutes: Int(day.profile.target / 60),
@@ -322,7 +323,7 @@
                     .disabled(!expected.canOpenWorkday || !validProfile || pending != nil)
                 if let day = expected.day, day.state == .ended {
                     Button("直前の勤務を再開") { prepare(.resume, context: expected) }
-                        .disabled(!expected.canOpenWorkday || pending != nil)
+                        .disabled(!expected.canOpenWorkday || pending != nil || day.declaredRestTotal != nil)
                 }
                 if hasUnappliedSettings {
                     Text("勤務設定を反映するか、入力を取り消してください。")

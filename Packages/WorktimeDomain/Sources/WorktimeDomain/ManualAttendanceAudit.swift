@@ -20,7 +20,8 @@ struct ManualAttendanceRegistration {
         let old = catalog.days.first { $0.id == id }
         if replacing {
             guard let old, catalog.manualAttendanceAudit.contains(where: { $0.dayID == id }),
-                  old.state == .ended, old.futureRestPlan == nil, catalog.desiredDepartures[id] == nil,
+                  old.state == .ended, old.futureRestPlan == nil, old.declaredRestTotal == nil,
+                  catalog.desiredDepartures[id] == nil,
                   Self.canRepresent(old),
                   catalog.observations[id, default: []].isEmpty,
                   old.profile.target == draft.profile.target, old.profile.expectedRest == draft.profile.expectedRest,
