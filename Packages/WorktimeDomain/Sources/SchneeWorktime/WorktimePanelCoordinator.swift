@@ -34,7 +34,7 @@
         func setOpacity(_ value: PanelOpacity) {
             opacity = value
             UserDefaults.standard.set(value.rawValue, forKey: "worktimePanelOpacity")
-            panel?.alphaValue = value.alpha
+            panel?.alphaValue = effectiveAlpha
         }
 
         func resetPosition() {
@@ -48,6 +48,14 @@
             window.setFrame(frame, display: true)
         }
 
+        private var effectiveAlpha: CGFloat {
+            NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency ? 1 : opacity.alpha
+        }
+
+        func refreshAccessibilityAppearance() {
+            panel?.alphaValue = effectiveAlpha
+        }
+
         private func defaultFrame(on screen: CGRect) -> CGRect {
             CGRect(x: screen.maxX - 336, y: screen.maxY - 320, width: 320, height: 300)
         }
@@ -58,7 +66,11 @@
         }
 
         func toggleDisplayMode() {
-            displayMode = displayMode.alternate
+            setDisplayMode(displayMode.alternate)
+        }
+
+        func setDisplayMode(_ mode: PanelDisplayMode) {
+            displayMode = mode
             UserDefaults.standard.set(displayMode.rawValue, forKey: "worktimePanelDisplayMode")
             guard let window = panel else { return }
             guard let frame = displayMode.resizedFrame(
@@ -82,12 +94,14 @@
             window.title = "SchneeWorktime"
             window.isReleasedWhenClosed = false
             window.hidesOnDeactivate = false
-            window.alphaValue = opacity.alpha
+            window.alphaValue = effectiveAlpha
             window.level = alwaysOnTop ? .floating : .normal
             window.delegate = self
-            let view = WorktimePanelView(model: model, repairPlacement: { [weak self] in
-                self?.repairPlacement()
-            })
+            let view = WorktimePanelView(
+                model: model,
+                repairPlacement: { [weak self] in self?.repairPlacement() },
+                refreshAccessibilityAppearance: { [weak self] in self?.refreshAccessibilityAppearance() }
+            )
             window.contentView = NSHostingView(rootView: view)
             window.setFrame(frame, display: true)
             panel = window
