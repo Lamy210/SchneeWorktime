@@ -29,7 +29,7 @@
                     Text("勤務状況").font(.title2)
                     SchemaTwoDashboardHeader(glance: model.schemaTwoWorkGlance ?? model.glance, compact: false)
                     Text("打刻と実績の編集はメニューバーから行います。").font(.caption)
-                    WorktimeSummaryView(model: model)
+                    WorktimeSummaryView(model: model, initiallyExpanded: true)
                 }
                 .padding(20)
             }
@@ -62,6 +62,11 @@
                     }
                 }
                 .padding(20)
+            }
+            .onAppear {
+                if history == nil, model.schemaTwoReviewEnabled {
+                    load()
+                }
             }
         }
 
