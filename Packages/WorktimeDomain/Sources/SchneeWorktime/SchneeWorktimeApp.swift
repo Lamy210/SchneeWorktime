@@ -9,37 +9,12 @@
         @StateObject private var panel = WorktimePanelCoordinator()
         @Environment(\.openWindow) private var openWindow
         @AppStorage("worktimeAppearance") private var appearance = "system"
+        @AppStorage("worktimeMenuDisplay") private var menuDisplay = MenuDisplayMode.countdown.rawValue
 
         var body: some Scene {
             MenuBarExtra {
                 VStack(spacing: 0) {
-                    HStack {
-                        Button(panel.visible ? "パネルを隠す" : "パネルを表示") {
-                            panel.toggle(model: model)
-                        }
-                        Menu("パネル設定") {
-                            Button(panel.alwaysOnTop ? "最前面を解除" : "最前面にする") {
-                                panel.toggleAlwaysOnTop()
-                            }
-                            Button(panel.displayMode == .compact ? "詳細表示" : "コンパクト表示") {
-                                panel.toggleDisplayMode()
-                            }
-                            Menu("不透明度") {
-                                ForEach(PanelOpacity.allCases, id: \.rawValue) { value in
-                                    Button(value.title + (panel.opacity == value ? " (選択中)" : "")) {
-                                        panel.setOpacity(value)
-                                    }
-                                }
-                            }
-                            Picker("外観", selection: $appearance) {
-                                Text("システム").tag("system")
-                                Text("ライト").tag("light")
-                                Text("ダーク").tag("dark")
-                            }
-                            Button("表示位置をリセット") { panel.resetPosition() }
-                        }
-                    }
-                    .padding(8)
+                    panelControls
                     Button("勤務管理ウィンドウを開く") { openWindow(id: "worktime-management") }
                         .padding(8)
                     Divider()
@@ -47,8 +22,13 @@
                 }
                 .preferredColorScheme(WorktimeAppearance.colorScheme(appearance))
             } label: {
-                Label(menuTitle, systemImage: "clock")
-                    .monospacedDigit()
+                if MenuDisplayMode(storedValue: menuDisplay) == .iconOnly {
+                    Image(systemName: "clock")
+                        .accessibilityLabel("SchneeWorktime：\(menuTitle)")
+                } else {
+                    Label(menuTitle, systemImage: "clock")
+                        .monospacedDigit()
+                }
             }
             .menuBarExtraStyle(.window)
 
@@ -59,12 +39,54 @@
             .defaultSize(width: 760, height: 660)
         }
 
+        private var panelControls: some View {
+            HStack {
+                Button(panel.visible ? "パネルを隠す" : "パネルを表示") {
+                    panel.toggle(model: model)
+                }
+                Menu("表示設定") {
+                    Button(panel.alwaysOnTop ? "最前面を解除" : "最前面にする") {
+                        panel.toggleAlwaysOnTop()
+                    }
+                    Menu("パネルの情報量") {
+                        ForEach(PanelDisplayMode.allCases, id: \.rawValue) { mode in
+                            Button(mode.title + (panel.displayMode == mode ? " (選択中)" : "")) {
+                                panel.setDisplayMode(mode)
+                            }
+                        }
+                    }
+                    Menu("不透明度") {
+                        ForEach(PanelOpacity.allCases, id: \.rawValue) { value in
+                            Button(value.title + (panel.opacity == value ? " (選択中)" : "")) {
+                                panel.setOpacity(value)
+                            }
+                        }
+                    }
+                    Picker("メニューバー", selection: $menuDisplay) {
+                        ForEach(MenuDisplayMode.allCases, id: \.rawValue) { mode in
+                            Text(mode.title).tag(mode.rawValue)
+                        }
+                    }
+                    Picker("外観", selection: $appearance) {
+                        Text("システム").tag("system")
+                        Text("ライト").tag("light")
+                        Text("ダーク").tag("dark")
+                    }
+                    Button("表示位置をリセット") { panel.resetPosition() }
+                }
+            }
+            .padding(8)
+        }
+
         private var menuTitle: String {
             if let glance = model.schemaTwoWorkGlance {
-                return DepartureCountdown(goal: glance.forecast.goal, observedAt: glance.observedAt).menuTitle
+                if WorktimeDisplayDay.isPreviousEndedDay(glance.day, now: Date()) {
+                    return "勤務開始前"
+                }
+                return MenuDisplayMode(storedValue: menuDisplay).label(glance)
             }
             guard model.ready, let glance = model.glance else { return "SchneeWorktime" }
-            return DepartureCountdown(goal: glance.forecast.goal, observedAt: glance.observedAt).menuTitle
+            return MenuDisplayMode(storedValue: menuDisplay).label(glance)
         }
     }
 #else

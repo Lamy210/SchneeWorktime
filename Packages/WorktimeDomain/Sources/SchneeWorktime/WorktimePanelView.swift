@@ -9,6 +9,8 @@
     struct WorktimePanelView: View {
         @ObservedObject var model: DesktopModel
         let repairPlacement: () -> Void
+        let refreshAccessibilityAppearance: () -> Void
+        @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
         @AppStorage("worktimePanelDisplayMode") private var storedMode = PanelDisplayMode.detailed.rawValue
         @AppStorage("worktimeAppearance") private var appearance = "system"
 
@@ -20,7 +22,18 @@
             ScrollView {
                 panelContents
             }
-            .background(.regularMaterial)
+            .background {
+                if reduceTransparency {
+                    Color(nsColor: .windowBackgroundColor)
+                } else {
+                    Rectangle().fill(.regularMaterial)
+                }
+            }
+            .onReceive(NSWorkspace.shared.notificationCenter.publisher(
+                for: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification
+            )) { _ in
+                refreshAccessibilityAppearance()
+            }
             .preferredColorScheme(WorktimeAppearance.colorScheme(appearance))
             .onReceive(NotificationCenter.default.publisher(
                 for: NSApplication.didChangeScreenParametersNotification
@@ -32,7 +45,14 @@
         private var panelContents: some View {
             VStack(alignment: .leading, spacing: 8) {
                 if model.schemaTwoWorkSession != nil {
-                    SchemaTwoDashboardHeader(glance: model.schemaTwoWorkGlance, compact: mode == .compact)
+                    SchemaTwoDashboardHeader(glance: model.schemaTwoWorkGlance, compact: mode != .detailed)
+                    if mode != .compact, let glance = model.schemaTwoWorkGlance {
+                        ReferenceStatusView(glance: glance)
+                    }
+                    if mode == .detailed, let glance = model.schemaTwoWorkGlance {
+                        DesiredDepartureStatusView(glance: glance)
+                        BreakRecordAdvisoryView(glance: glance)
+                    }
                 } else if model.ready, let glance = model.glance {
                     let countdown = DepartureCountdown(goal: glance.forecast.goal, observedAt: glance.observedAt)
                     Text(countdown.menuTitle)

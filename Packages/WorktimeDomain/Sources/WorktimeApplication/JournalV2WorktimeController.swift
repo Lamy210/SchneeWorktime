@@ -58,6 +58,14 @@ public struct JournalV2WorktimeController {
     public mutating func perform(
         _ command: WorkdayCommand, sample: ClockSample
     ) throws -> WorktimeGlance? {
+        if case let .resume(id) = command {
+            guard let day = session.catalog.days.last, day.id == id, day.state == .ended,
+                  let end = day.intervals.last?.end, sample.wall >= end,
+                  !WorktimeDisplayDay.isPreviousEndedDay(
+                      day, now: Date(timeIntervalSince1970: Double(sample.wall))
+                  )
+            else { throw JournalV2WorkActionError.invalidTransition }
+        }
         try observe(sample)
         let observedAt: Int64? = switch command {
         case .clockIn, .endBreak, .resume: sample.wall

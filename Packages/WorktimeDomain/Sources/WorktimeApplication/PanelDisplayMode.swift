@@ -6,7 +6,7 @@ import Foundation
 
 /// Panel-only presentation preference. No worktime state or notification plan depends on this value.
 public enum PanelDisplayMode: String, Sendable, CaseIterable {
-    case compact, detailed
+    case compact, standard, detailed
 
     public init(storedValue: String?) {
         self = storedValue.flatMap(Self.init(rawValue:)) ?? .detailed
@@ -15,7 +15,16 @@ public enum PanelDisplayMode: String, Sendable, CaseIterable {
     public var height: CGFloat {
         switch self {
         case .compact: 180
+        case .standard: 240
         case .detailed: 300
+        }
+    }
+
+    public var title: String {
+        switch self {
+        case .compact: "コンパクト"
+        case .standard: "標準"
+        case .detailed: "詳細"
         }
     }
 
