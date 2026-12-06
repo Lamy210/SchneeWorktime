@@ -50,7 +50,7 @@ public struct WorktimeHistory: Sendable, Equatable {
         else { throw WorktimeHistoryError.invalidOffset }
         self.offset = offset
         let selected = ended.reversed().dropFirst(offset).prefix(Self.pageSize)
-        let corrections = Dictionary(grouping: catalog.reviewAudit, by: \.dayID)
+        let corrections = WorktimeCorrectionCounts(catalog: catalog)
         rows = try selected.map { day in
             guard let start = day.intervals.first?.start, let end = day.intervals.last?.end else {
                 throw WorkdayError.invalidEventTime
@@ -64,7 +64,7 @@ public struct WorktimeHistory: Sendable, Equatable {
             return WorktimeHistoryRow(
                 id: day.id, startedAt: start, endedAt: end, worked: worked,
                 rest: snapshot.recordedRest, target: day.profile.target, remaining: forecast.remaining,
-                surplus: forecast.surplus, corrections: corrections[day.id]?.count ?? 0
+                surplus: forecast.surplus, corrections: corrections.byDay[day.id, default: 0]
             )
         }
     }

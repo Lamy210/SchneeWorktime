@@ -37,7 +37,7 @@ public struct JournalV2ReadOnlyInspection {
         loadedAt = now
         workdays = current.catalog.days.count
         endedDays = current.catalog.days.filter { $0.state == .ended }.count
-        corrections = current.catalog.reviewAudit.count
+        corrections = WorktimeCorrectionCounts(catalog: current.catalog).total
         activeDay = current.catalog.days.last.flatMap { $0.state == .ended ? nil : $0 }
         lastObservedAt = current.checkpoint?.observedAt
         checkpoint = current.checkpoint
