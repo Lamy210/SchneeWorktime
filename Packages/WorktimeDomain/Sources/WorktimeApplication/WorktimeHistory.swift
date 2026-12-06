@@ -25,6 +25,7 @@ public struct WorktimeHistory: Sendable, Equatable {
     public let totalEndedDays: Int
     public let rows: [WorktimeHistoryRow]
     public let offset: Int
+    public let period: WorktimeSummaryPeriod?
     public static let pageSize = 30
 
     public var previousOffset: Int? {
@@ -40,10 +41,19 @@ public struct WorktimeHistory: Sendable, Equatable {
     }
 
     /// Shared projection for the schema-2 event Journal; never replays another format.
-    init(catalog: WorkdayCatalog, version: StoreVersion, now: Int64, offset: Int = 0) throws {
+    init(
+        catalog: WorkdayCatalog, version: StoreVersion, now: Int64, offset: Int = 0,
+        period: WorktimeSummaryPeriod? = nil
+    ) throws {
         self.version = version
         loadedAt = now
-        let ended = catalog.days.filter { $0.state == .ended }
+        self.period = period
+        let ended = catalog.days.filter { day in
+            guard day.state == .ended else { return false }
+            guard let period else { return true }
+            guard let start = day.intervals.first?.start else { return false }
+            return start >= period.start && start < period.end
+        }
         totalEndedDays = ended.count
         guard offset >= 0, offset.isMultiple(of: Self.pageSize),
               offset == 0 || offset < ended.count

@@ -12,11 +12,17 @@
         @State private var historical: HistoricalReviewContext?
         @State private var selectionID = UUID()
         @State private var notice: String?
+        @State private var searchEnabled = false
+        @State private var searchDate = Date()
 
         var body: some View {
             DisclosureGroup("過去の勤務記録を編集", isExpanded: $expanded) {
                 Text("終了済みの勤務記録の要確認時間・休憩・始業・終業を編集できます。最新勤務日は通常の勤務画面から操作します。")
                     .font(.caption)
+                Toggle("始業日で絞り込む", isOn: $searchEnabled)
+                if searchEnabled {
+                    DatePicker("始業日", selection: $searchDate, in: ...Date(), displayedComponents: .date)
+                }
                 Button("履歴を更新") { reload() }
                 if let history {
                     if model.schemaTwoWorkSession?.isCurrent(history) == true {
@@ -35,6 +41,12 @@
                 }
             }
             .disabled(!model.schemaTwoReviewEnabled)
+            .onChange(of: searchEnabled) { _, _ in reload() }
+            .onChange(of: searchDate) { _, _ in
+                if searchEnabled {
+                    reload()
+                }
+            }
             .onChange(of: expanded) { _, open in
                 if open, model.schemaTwoReviewEnabled {
                     reload()
@@ -82,6 +94,9 @@
                         Button("古い履歴") { reload(offset: next, previous: page) }
                     }
                 }
+                if page.rows.isEmpty {
+                    Text("対象の終了済み勤務はありません。").font(.caption)
+                }
                 ForEach(page.rows) { row in
                     if row.id != model.schemaTwoActionContext?.day?.id {
                         WorktimeHistoryCard(row: row)
@@ -97,7 +112,15 @@
             history = nil
             notice = nil
             do {
-                history = try model.schemaTwoHistory(offset: offset, previous: previous)
+                if searchEnabled {
+                    let period = try WorktimeSummaryPeriod(
+                        containing: Int64(searchDate.timeIntervalSince1970),
+                        unit: .day, timeZoneID: TimeZone.current.identifier
+                    )
+                    history = try model.searchSchemaTwoHistory(period: period, offset: offset, previous: previous)
+                } else {
+                    history = try model.schemaTwoHistory(offset: offset, previous: previous)
+                }
             } catch {
                 notice = "履歴を読み込めません。最新状態を確認してください。"
             }

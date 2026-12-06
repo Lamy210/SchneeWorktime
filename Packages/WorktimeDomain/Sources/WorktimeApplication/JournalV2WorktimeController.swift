@@ -149,7 +149,9 @@ public struct JournalV2WorktimeController {
     ) throws -> WorktimeHistory {
         let stored = try repository.revalidate(session, now: now)
         if let previous {
-            guard previous.version == stored.version else { throw WorktimeHistoryError.stalePage }
+            guard previous.version == stored.version, previous.period == nil else {
+                throw WorktimeHistoryError.stalePage
+            }
         } else if offset != 0 {
             throw WorktimeHistoryError.stalePage
         }
