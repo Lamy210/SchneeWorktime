@@ -80,9 +80,13 @@ package struct WorktimeMonthlyPlanComparison: Equatable, Sendable {
                     pastMissing += 1
                 }
             case .holiday, .leave:
-                if day.summary != nil { holidayWorked += 1 }
+                if day.summary != nil {
+                    holidayWorked += 1
+                }
             case nil:
-                if day.summary != nil { unplannedWorked += 1 }
+                if day.summary != nil {
+                    unplannedWorked += 1
+                }
             }
         }
 

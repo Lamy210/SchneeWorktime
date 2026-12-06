@@ -37,7 +37,7 @@ struct WorktimeMonthlyPlanComparisonTests {
         )
         let result = try WorktimeMonthlyPlanComparison(summary: value, plan: plan)
         #expect(result.plannedDays == 4)
-        #expect(result.plannedSeconds == 100800)
+        #expect(result.plannedSeconds == 100_800)
         #expect(result.matchedDays == 1)
         #expect(result.matchedDifference == -3700 ... -3600)
         #expect(result.futurePlannedDays == 3)
