@@ -7,11 +7,16 @@
     @MainActor
     struct WorktimeSummaryView: View {
         @ObservedObject var model: DesktopModel
-        @State private var expanded = false
+        @State private var expanded: Bool
         @State private var unit: WorktimeSummaryUnit = .week
         @State private var selectedDate = Date()
         @State private var summary: WorktimeSummary?
         @State private var notice: String?
+
+        init(model: DesktopModel, initiallyExpanded: Bool = false) {
+            self.model = model
+            _expanded = State(initialValue: initiallyExpanded)
+        }
 
         var body: some View {
             DisclosureGroup("勤務の振り返り", isExpanded: $expanded) {
@@ -27,6 +32,12 @@
                     reload()
                 }
                 DatePicker("対象日", selection: $selectedDate, in: ...Date(), displayedComponents: .date)
+                    .onChange(of: selectedDate) { _, _ in
+                        if let summary, selectionMatches(summary.period) {
+                            return
+                        }
+                        reload()
+                    }
                 Button("指定した期間を読み込む") { reload() }
                 Button("今日に戻る") {
                     selectedDate = Date()
@@ -40,6 +51,16 @@
                 }
             }
             .disabled(!available)
+            .onAppear {
+                if expanded, available, summary == nil {
+                    reload()
+                }
+            }
+            .onChange(of: available) { _, enabled in
+                if enabled, expanded, summary == nil {
+                    reload()
+                }
+            }
             .onChange(of: expanded) { _, open in
                 if open, available {
                     reload()
@@ -48,7 +69,7 @@
         }
 
         private func result(_ value: WorktimeSummary) -> some View {
-            let current = isCurrent(value)
+            let current = isCurrent(value) && selectionMatches(value.period)
             return VStack(alignment: .leading, spacing: 6) {
                 Text(periodLabel(value.period)).font(.headline)
                 Text("タイムゾーン：\(value.period.timeZoneID)")
@@ -86,7 +107,8 @@
         }
 
         private func copyReport(_ value: WorktimeSummary) {
-            guard available, model.reviewProposal == nil, isCurrent(value) else { return }
+            guard available, model.reviewProposal == nil, isCurrent(value), selectionMatches(value.period)
+            else { return }
             do {
                 let current = try read(value.period, sample: DesktopModel.sample(), previous: value)
                 let report = try WorktimeReportText.encode(current, matching: value)
@@ -99,12 +121,13 @@
         }
 
         private func export(_ value: WorktimeSummary) {
-            guard available, model.reviewProposal == nil, isCurrent(value) else { return }
+            guard available, model.reviewProposal == nil, isCurrent(value), selectionMatches(value.period)
+            else { return }
             model.choosingBackupDestination = true
             defer { model.choosingBackupDestination = false }
             guard let directory = WorktimeExportFormat.csv.chooseDirectory(initialDirectory: nil) else { return }
             guard model.sessionLock != nil, !model.maintenanceInProgress, !model.schemaTwoWorkBusy,
-                  model.reviewProposal == nil, isCurrent(value)
+                  model.reviewProposal == nil, isCurrent(value), selectionMatches(value.period)
             else {
                 notice = "勤務記録が変わりました。CSVは保存していません。"
                 return
@@ -146,6 +169,7 @@
         }
 
         private func move(from value: WorktimeSummary, previous: Bool) {
+            guard available, isCurrent(value), selectionMatches(value.period) else { return }
             notice = nil
             do {
                 let sample = try DesktopModel.sample()
@@ -175,6 +199,12 @@
         private var available: Bool {
             model.sessionLock != nil && !model.maintenanceInProgress && !model.schemaTwoWorkBusy &&
                 !model.choosingBackupDestination && (model.ready || model.schemaTwoWorkSession != nil)
+        }
+
+        private func selectionMatches(_ period: WorktimeSummaryPeriod) -> Bool {
+            WorktimeSummarySelection.matches(
+                period: period, date: selectedDate, unit: unit, timeZoneID: TimeZone.current.identifier
+            )
         }
 
         private func isCurrent(_ value: WorktimeSummary) -> Bool {
