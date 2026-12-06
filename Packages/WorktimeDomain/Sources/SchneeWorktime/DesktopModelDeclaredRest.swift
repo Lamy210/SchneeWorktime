@@ -4,11 +4,13 @@
     import WorktimeDomain
 
     extension DesktopModel {
-        func previewDeclaredRest(dayID: UUID, total: Int64?) throws -> DeclaredRestIntent {
+        func previewDeclaredRest(day: Workday, total: Int64?) throws -> DeclaredRestIntent {
             guard schemaTwoCompletedAttendanceEnabled, let current = schemaTwoWorkSession else {
                 throw JournalV2WorkActionError.staleContext
             }
-            return try current.previewDeclaredRest(dayID: dayID, total: total, sample: Self.sample())
+            return try current.previewDeclaredRest(
+                dayID: day.id, total: total, sample: Self.sample(), displayedDay: day
+            )
         }
 
         func commitDeclaredRest(_ intent: DeclaredRestIntent) throws {

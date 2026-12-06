@@ -12,13 +12,14 @@
         }
 
         func previewCompletedAttendance(
-            _ draft: CompletedAttendanceDraft, replacing dayID: UUID? = nil
+            _ draft: CompletedAttendanceDraft, replacing day: Workday? = nil
         ) throws -> CompletedAttendanceIntent {
             guard schemaTwoCompletedAttendanceEnabled, let current = schemaTwoWorkSession,
                   let context = schemaTwoActionContext
             else { throw JournalV2WorkActionError.staleContext }
             return try current.previewCompletedAttendance(
-                id: dayID ?? UUID(), draft: draft, matching: context, sample: Self.sample(), replacing: dayID != nil
+                id: day?.id ?? UUID(), draft: draft, matching: context, sample: Self.sample(),
+                replacing: day != nil, displayedDay: day
             )
         }
 

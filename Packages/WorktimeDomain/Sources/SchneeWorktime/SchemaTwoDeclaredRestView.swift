@@ -55,7 +55,7 @@
         private func prepare(_ total: Int64?) {
             intent = nil
             do {
-                intent = try model.previewDeclaredRest(dayID: day.id, total: total)
+                intent = try model.previewDeclaredRest(day: day, total: total)
                 notice = nil
             } catch {
                 notice = "未確認時間、既知休憩、勤務状態と入力値を確認してください。"
