@@ -48,6 +48,10 @@
                     }
                 }
                 Text("設定：\(label(plan.weekdays[weekday]))")
+                WorktimePlanFixedEditor(seed: fixedSeed(plan.weekdays[weekday])) { value in
+                    updateWeekday(.fixed(value))
+                }
+                .id("weekday-\(weekday)-\(label(plan.weekdays[weekday]))")
                 Button("現在の固定勤務設定をテンプレートに登録") {
                     updateWeekday(.fixed(fixed))
                 }
@@ -65,6 +69,10 @@
                 DatePicker("対象日", selection: $date, displayedComponents: .date)
                     .environment(\.timeZone, TimeZone(identifier: plan.timeZoneID) ?? .current)
                 Text("有効な予定：\(label(plan.entry(on: date)))")
+                WorktimePlanFixedEditor(seed: fixedSeed(plan.entry(on: date))) { value in
+                    updateDate(.fixed(value))
+                }
+                .id("date-\(date.timeIntervalSince1970)-\(label(plan.entry(on: date)))")
                 Button("現在の固定勤務設定をこの日に登録") {
                     updateDate(.fixed(fixed))
                 }
@@ -75,6 +83,13 @@
                     Button("曜日別予定に戻す") { updateDate(nil) }
                 }
             }
+        }
+
+        private func fixedSeed(_ entry: WorktimePlan.Entry?) -> String {
+            if case let .fixed(encoded) = entry {
+                return encoded
+            }
+            return fixed
         }
 
         private func label(_ entry: WorktimePlan.Entry?) -> String {
