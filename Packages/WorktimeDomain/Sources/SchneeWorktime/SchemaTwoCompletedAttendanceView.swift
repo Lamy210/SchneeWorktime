@@ -15,8 +15,7 @@
                 let original = Date(timeIntervalSince1970: Double(originalInstant))
                 let components = calendar.dateComponents([.hour, .minute], from: original)
                 if calendar.isDate(original, inSameDayAs: day),
-                   components.hour == clock.hour, components.minute == clock.minute
-                {
+                   components.hour == clock.hour, components.minute == clock.minute {
                     return originalInstant
                 }
             }
@@ -143,7 +142,7 @@
                 TextField("HH:mm", text: value.time)
                     .textFieldStyle(.roundedBorder)
                     .accessibilityLabel(title + "の24時間表記")
-                if let original = value.wrappedValue.originalInstant, original % 60 != 0 {
+                if let original = value.wrappedValue.originalInstant, !original.isMultiple(of: 60) {
                     Text("未変更なら元の秒を保持します。").font(.caption2)
                 }
             }
