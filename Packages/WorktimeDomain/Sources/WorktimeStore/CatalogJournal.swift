@@ -82,6 +82,7 @@ enum JournalAction: Codable, Equatable {
     case correctClockIn(ClockInCorrectionRecord)
     case registerCompletedAttendance(JournalCompletedAttendance)
     case declareRestTotal(dayID: UUID, total: Int64?)
+    case setAttendanceNote(dayID: UUID, note: String?)
 }
 
 struct JournalEvent: Codable, Equatable {
@@ -135,13 +136,15 @@ struct JournalEvent: Codable, Equatable {
             try catalog.commitClockOutCorrection(preview, now: now)
         case let .correctClockIn(record):
             try catalog.replayClockInCorrection(record, now: now)
-        case .declareRestTotal, .registerCompletedAttendance:
+        case .declareRestTotal, .registerCompletedAttendance, .setAttendanceNote:
             try applyCompletedAttendance(to: &catalog)
         }
     }
 
     private func applyCompletedAttendance(to catalog: inout WorkdayCatalog) throws {
         switch action {
+        case let .setAttendanceNote(dayID, note):
+            try catalog.setAttendanceNote(dayID: dayID, note: note, now: now, expected: catalog.reviewVersion)
         case let .declareRestTotal(dayID, total):
             try catalog.setDeclaredRestTotal(dayID: dayID, total: total, now: now, expected: catalog.reviewVersion)
         case let .registerCompletedAttendance(record):
@@ -168,7 +171,7 @@ struct CatalogJournal: Codable, Equatable {
         for event in events {
             // The reserved exit is exclusively a schema-2 row, never legacy journal data.
             switch event.action {
-            case .unobservedClockOut, .registerCompletedAttendance, .declareRestTotal:
+            case .unobservedClockOut, .registerCompletedAttendance, .declareRestTotal, .setAttendanceNote:
                 throw CatalogPersistenceError.invalidJournal
             default:
                 break
