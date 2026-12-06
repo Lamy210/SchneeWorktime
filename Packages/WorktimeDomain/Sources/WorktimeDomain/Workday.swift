@@ -17,6 +17,7 @@ public struct WorkdayCatalog: Sendable, Equatable {
     public private(set) var desiredDepartures: [UUID: Int64] = [:]
     public private(set) var manualAttendanceAudit: [ManualAttendanceAudit] = []
     public private(set) var declaredRestAudit: [DeclaredRestAudit] = []
+    public private(set) var attendanceNotes: [UUID: String] = [:]
 
     public init() {}
 
@@ -458,6 +459,25 @@ public extension WorkdayCatalog {
         )
         days[index] = day
         declaredRestAudit.append(audit)
+        revision += 1
+    }
+}
+
+public extension WorkdayCatalog {
+    /// A note is an annotation, not a change to work/rest duration or its correction count.
+    mutating func setAttendanceNote(
+        dayID: UUID, note: String?, now: Int64, expected: ReviewVersion
+    ) throws {
+        try checkVersion(expected)
+        guard activeID == nil else { throw WorkdayError.activeDayExists }
+        guard revision < UInt64.max else { throw WorkdayError.revisionOverflow }
+        guard let day = days.first(where: { $0.id == dayID }), day.state == .ended,
+              let end = day.intervals.last?.end, end <= now
+        else { throw WorkdayError.invalidTransition }
+        guard AttendanceNote.isValid(note), attendanceNotes[dayID] != note else {
+            throw AttendanceNoteError.invalidNote
+        }
+        attendanceNotes[dayID] = note
         revision += 1
     }
 }

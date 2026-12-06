@@ -142,6 +142,7 @@
         @ViewBuilder
         private var clockBoundaryControls: some View {
             if let day = model.schemaTwoWorkGlance?.day, day.state == .ended {
+                SchemaTwoAttendanceNoteView(model: model, day: day)
                 SchemaTwoDeclaredRestView(model: model, day: day)
                 SchemaTwoClockBoundaryView(model: model, day: day)
                 SchemaTwoCompletedAttendanceView(
