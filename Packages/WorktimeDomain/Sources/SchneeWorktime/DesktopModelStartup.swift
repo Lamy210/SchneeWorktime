@@ -20,15 +20,15 @@
             case .legacyDevelopmentOnly:
                 return nil
             case .missingDatabase:
-                return "勤務データはまだありません。schema-2対応の初回作成画面が完成するまで、記録を開始しません。"
+                return "勤務データがありません。初めて利用する場合は、新しい勤務記録を作成してください。"
             case .schemaTwoAwaitingUI:
-                return "schema-2の保存データが見つかりました。現行画面は旧形式専用のため、データを変更せず停止しました。対応版で再読込してください。"
+                return "保存済みの勤務記録を読み取り専用で開きました。記録モードを開始すると打刻できます。"
             case .legacyRequiresPreservation:
                 return "既存の開発用schema-1データです。自動変換・上書きはしません。保存フォルダ全体を保全してください。"
             case .unknownRequiresPreservation:
                 return "未対応の保存形式です。初期化せず、保存フォルダ全体を保全して検証してください。"
             case .newInstallRequiresSchemaTwoUI:
-                return "配布版は旧schema-1の新規データベースを作成しません。schema-2の画面接続が完了するまで開始できません。"
+                return "新しい勤務記録は専用の作成操作から開始してください。既存データは上書きしません。"
             }
         }
     }
