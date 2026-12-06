@@ -86,7 +86,9 @@
         }
 
         private func fixedSeed(_ entry: WorktimePlan.Entry?) -> String {
-            if case let .fixed(encoded) = entry { return encoded }
+            if case let .fixed(encoded) = entry {
+                return encoded
+            }
             return fixed
         }
 
