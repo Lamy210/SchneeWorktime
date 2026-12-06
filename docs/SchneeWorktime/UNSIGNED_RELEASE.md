@@ -30,3 +30,26 @@ Appleによる公証がないためGatekeeperで警告・起動拒否が発生�
 ## CIによるRCのDraft登録
 
 mainの候補生成成功後、独立jobが同じrun/attemptのartifact ID、GitHub APIのdigest・repository・source SHA、外側ZIPの実バイト、許可された3ファイル、内側ZIPのchecksumを再検証する。`vX.Y.Z-rc.<run_number>.<run_attempt>` を対象SHAに固定したDraft Pre-releaseとして登録し、ZIP、SHA256SUMS、candidate.jsonを添付する。再試行は別RCとし、既存tag・releaseを上書きしない。失敗時に部分Draftが残る可能性があり、公開せず内容を確認する。登録jobのみcontents: write、候補作成はread-only。公開、正式タグ、Latest、Homebrew、公証は自動化しない。全main CIと実機・P0受入証跡を確認してから手動公開する。Draftのassetは変更可能なため公開前に再検証する。
+
+## 実機での独立照合（起動前）
+
+GitHub Releases APIの対象ZIPのdigestを、ダウンロードしたmanifestとは別に確認し、
+64桁の小文字SHA256（sha256:接頭辞なし）を指定して照合する。
+対象SHA・versionと独立digestが一致しない場合は展開・起動しない。
+
+```bash
+python3 scripts/release/verify_worktime_candidate.py \
+  --directory <candidate-directory> --version 1.0.0 --source-sha <reviewed-main-sha> \
+  --expected-archive-sha256 <independently-verified-zip-sha256>
+```
+
+照合後に隔離した新規フォルダへ展開し、同じコマンドに
+`--bundle <extracted-directory>/SchneeWorktime.app` を追加する。
+plistの識別情報、ZIP内の実行ファイルとplistの実バイト、architecture、ad-hoc署名を検証する。
+このモードはmacOS専用で、自動展開・起動・インストール・DB操作・公開はしない。
+署名の検証は発行者認証やApple公証を意味しない。通知、保存、復旧、実機受入は別途記録する。
+
+証跡台帳のsource_shaは検証対象の固定SHAを指す。台帳を同じsource SHAのコミット内に
+書き戻すとコミットSHAが変わるため、受入証跡は対象SHAを固定した別ファイルとして保持し、
+`audit_worktime_release.py --evidence <evidence-file> --require-complete --source-sha <reviewed-main-sha>`
+で照合する。証跡の実在・内容は独立承認者が確認する。

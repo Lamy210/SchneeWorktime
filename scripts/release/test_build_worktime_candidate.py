@@ -1,6 +1,9 @@
 """Portable checks of candidate validation; macOS CI exercises the actual packaging."""
 import json
+import plistlib
+import subprocess
 import sys
+import zipfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -8,7 +11,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_worktime_candidate import digest, package  # noqa: E402
-from verify_worktime_candidate import verify  # noqa: E402
+from verify_worktime_candidate import verify, verify_extracted_bundle  # noqa: E402
 
 
 class WorktimeCandidateTests(unittest.TestCase):
@@ -67,6 +70,49 @@ class WorktimeCandidateVerificationTests(unittest.TestCase):
 
     def test_exact_candidate(self):
         self.verify()
+
+    def test_independent_digest_rejects_self_consistent_substitution(self):
+        pinned = self.metadata["sha256"]
+        self.archive.write_bytes(b"substituted artifact")
+        self.metadata["sha256"] = digest(self.archive)
+        self.manifest.write_text(json.dumps(self.metadata))
+        self.sums.write_text(f"{self.metadata['sha256']}  {self.archive.name}\n")
+        self.verify()
+        with self.assertRaisesRegex(ValueError, "independently pinned"):
+            verify(self.root, self.version, self.sha, pinned)
+        with self.assertRaises(ValueError):
+            verify(self.root, self.version, self.sha, "wrong")
+        verify(self.root, self.version, self.sha, self.metadata["sha256"])
+
+    def test_extracted_bundle_verifies_bytes_before_invoking_system_tools(self):
+        with tempfile.TemporaryDirectory() as outside:
+            bundle = Path(outside) / "SchneeWorktime.app"
+            binary = bundle / "Contents/MacOS/SchneeWorktime"
+            binary.parent.mkdir(parents=True)
+            binary.write_bytes(b"synthetic executable")
+            plist = bundle / "Contents/Info.plist"
+            plist.write_bytes(plistlib.dumps({
+                "CFBundleIdentifier": self.metadata["bundle_id"],
+                "CFBundleExecutable": "SchneeWorktime",
+                "CFBundleShortVersionString": self.version,
+                "CFBundleVersion": self.version,
+                "LSMinimumSystemVersion": "15.0",
+                "CFBundlePackageType": "APPL",
+            }))
+            with zipfile.ZipFile(self.archive, "w") as archive:
+                for path in (plist, binary):
+                    archive.write(path, f"{bundle.name}/{path.relative_to(bundle).as_posix()}")
+            with patch("verify_worktime_candidate.sys.platform", "darwin"), \
+                 patch("verify_worktime_candidate.subprocess.check_output", return_value="arm64\n"), \
+                 patch("verify_worktime_candidate.subprocess.run") as run:
+                run.return_value = subprocess.CompletedProcess([], 0, "", "Signature=adhoc\n")
+                verify_extracted_bundle(self.root, bundle, self.metadata)
+                self.assertEqual(run.call_count, 2)
+                run.reset_mock()
+                binary.write_bytes(b"tampered executable!")
+                with self.assertRaisesRegex(ValueError, "bundle"):
+                    verify_extracted_bundle(self.root, bundle, self.metadata)
+                run.assert_not_called()
 
     def test_stale_source_or_wrong_version(self):
         for version, sha in [("1.0.1", self.sha), (self.version, "b" * 40)]:
