@@ -11,6 +11,17 @@
             return try current.recentHistory(now: Self.sample().wall, offset: offset, previous: previous)
         }
 
+        func searchSchemaTwoHistory(
+            period: WorktimeSummaryPeriod, offset: Int = 0, previous: WorktimeHistory? = nil
+        ) throws -> WorktimeHistory {
+            guard schemaTwoReviewEnabled, let current = schemaTwoWorkSession else {
+                throw HistoricalReviewError.staleContext
+            }
+            return try current.searchHistory(
+                period: period, now: Self.sample().wall, offset: offset, previous: previous
+            )
+        }
+
         func selectSchemaTwoHistoricalDay(
             id: UUID, history: WorktimeHistory
         ) throws -> HistoricalReviewContext {
