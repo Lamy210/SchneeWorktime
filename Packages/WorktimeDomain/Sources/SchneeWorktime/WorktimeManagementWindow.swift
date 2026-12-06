@@ -13,7 +13,7 @@
             TabView {
                 overview
                     .tabItem { Label("勤務状況・集計", systemImage: "chart.bar") }
-                historyContent
+                historyTab
                     .tabItem { Label("履歴", systemImage: "calendar") }
                 ScrollView {
                     WorktimePlanningView().padding(20)
@@ -32,6 +32,15 @@
                     WorktimeSummaryView(model: model, initiallyExpanded: true)
                 }
                 .padding(20)
+            }
+        }
+
+        @ViewBuilder
+        private var historyTab: some View {
+            if model.schemaTwoInspection != nil, model.schemaTwoWorkSession == nil {
+                WorktimeReadOnlyManagementHistory(model: model)
+            } else {
+                historyContent
             }
         }
 
