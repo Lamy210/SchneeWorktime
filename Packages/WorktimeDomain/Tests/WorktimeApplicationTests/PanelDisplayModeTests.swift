@@ -12,6 +12,8 @@ struct PanelDisplayModeTests {
         #expect(PanelDisplayMode(storedValue: nil) == .detailed)
         #expect(PanelDisplayMode(storedValue: "invalid") == .detailed)
         #expect(PanelDisplayMode(storedValue: "compact") == .compact)
+        #expect(PanelDisplayMode(storedValue: "standard") == .standard)
+        #expect(PanelDisplayMode.standard.height == 240)
         #expect(PanelDisplayMode.compact.alternate == .detailed)
         #expect(PanelDisplayMode.detailed.alternate == .compact)
     }
