@@ -104,6 +104,34 @@ struct JournalV2ReadOnlyInspectionTests {
         }
     }
 
+    @Test func `read only summary excludes active day and rejects checkpoint changes`() throws {
+        try fixture { url in
+            let repo = try JournalV2Repository(url: url, createIfMissing: true)
+            let start = try repo.apply(
+                .clockIn(id: UUID(), profile: WorkdayProfile()), at: 100, now: 100,
+                matching: repo.load(now: 100)
+            )
+            let ended = try repo.apply(.clockOut(confirmBreak: false), at: 160, now: 160, matching: start)
+            let id = UUID()
+            let active = try repo.apply(
+                .clockIn(id: id, profile: WorkdayProfile()), at: 200, now: 200, matching: ended, observedAt: 200
+            )
+            let bytes = try Data(contentsOf: url)
+            let inspection = try JournalV2ReadOnlyInspection(url: url, now: 210)
+            let period = try WorktimeSummaryPeriod(containing: 100, unit: .day, timeZoneID: "UTC")
+            let value = try inspection.summary(from: url, period: period, now: 210)
+            #expect(value.endedDays == 1)
+            #expect(value.worked == 60 ... 60)
+            #expect(value.version == active.version)
+            #expect(try Data(contentsOf: url) == bytes)
+            let updated = try repo.saveObservationCheckpoint(dayID: id, observedAt: 211, now: 211, matching: active)
+            #expect(updated.version == value.version)
+            #expect(throws: JournalMigrationError.verificationFailed) {
+                try inspection.summary(from: url, period: period, now: 212)
+            }
+        }
+    }
+
     @Test func `legacy database and unknown header cannot be viewed as schema two`() throws {
         try fixture { url in
             _ = try SnapshotStore(url: url, createIfMissing: true)
