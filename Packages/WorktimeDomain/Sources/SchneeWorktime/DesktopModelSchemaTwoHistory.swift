@@ -10,9 +10,13 @@
         }
 
         /// Refresh the read-only snapshot without activating observations or changing notifications.
-        func refreshSchemaTwoReadOnlyHistory() throws -> JournalV2ReadOnlyInspection {
+        func refreshSchemaTwoReadOnlyHistory(
+            period: WorktimeSummaryPeriod? = nil
+        ) throws -> JournalV2ReadOnlyInspection {
             guard schemaTwoReadOnlyHistoryAvailable else { throw WorktimeHistoryError.stalePage }
-            let snapshot = try JournalV2ReadOnlyInspection(url: databaseURL(), now: Self.sample().wall)
+            let snapshot = try JournalV2ReadOnlyInspection(
+                url: databaseURL(), now: Self.sample().wall, period: period
+            )
             schemaTwoInspection = snapshot
             return snapshot
         }
@@ -28,7 +32,8 @@
                   displayed.lastObservedAt == previous.lastObservedAt
             else { throw WorktimeHistoryError.stalePage }
             return try JournalV2ReadOnlyInspection(
-                url: databaseURL(), now: Self.sample().wall, offset: offset, previous: previous
+                url: databaseURL(), now: Self.sample().wall, offset: offset, previous: previous,
+                period: previous.history.period
             )
         }
     }

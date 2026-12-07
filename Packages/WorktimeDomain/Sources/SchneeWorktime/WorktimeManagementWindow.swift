@@ -7,6 +7,8 @@
     struct WorktimeManagementWindow: View {
         @ObservedObject var model: DesktopModel
         @State private var history: WorktimeHistory?
+        @State private var filterByDate = false
+        @State private var selectedDate = Date()
         @State private var notice: String?
 
         var body: some View {
@@ -48,7 +50,13 @@
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("勤務履歴").font(.title2)
-                    Button("最新履歴を読み込む") { load() }
+                    Toggle("始業日で絞り込む", isOn: $filterByDate)
+                        .onChange(of: filterByDate) { _, _ in load() }
+                    if filterByDate {
+                        DatePicker("対象日", selection: $selectedDate, in: ...Date(), displayedComponents: .date)
+                            .onChange(of: selectedDate) { _, _ in load() }
+                    }
+                    Button("履歴を読み込む") { load() }
                         .disabled(!model.schemaTwoReviewEnabled)
                     if let history, model.schemaTwoWorkSession?.isCurrent(history) == true {
                         HStack {
@@ -59,6 +67,9 @@
                             if let next = history.nextOffset {
                                 Button("古い履歴") { load(offset: next, previous: history) }
                             }
+                        }
+                        if history.rows.isEmpty {
+                            Text("対象期間に退勤済み記録がありません。").font(.caption)
                         }
                         ForEach(history.rows) { row in
                             WorktimeHistoryCard(row: row)
@@ -82,7 +93,15 @@
         private func load(offset: Int = 0, previous: WorktimeHistory? = nil) {
             notice = nil
             do {
-                history = try model.schemaTwoHistory(offset: offset, previous: previous)
+                if filterByDate {
+                    let period = try WorktimeSummaryPeriod(
+                        containing: Int64(selectedDate.timeIntervalSince1970.rounded(.down)),
+                        unit: .day, timeZoneID: TimeZone.current.identifier
+                    )
+                    history = try model.searchSchemaTwoHistory(period: period, offset: offset, previous: previous)
+                } else {
+                    history = try model.schemaTwoHistory(offset: offset, previous: previous)
+                }
             } catch {
                 history = nil
                 notice = "履歴を読み込めません。メニューバーの勤務記録状態を確認してください。"
