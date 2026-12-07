@@ -16,7 +16,9 @@ public struct WorktimeCalendarExport {
     private let bytes: Data
 
     public init(url: URL, now: Int64, period: WorktimeSummaryPeriod) throws {
+        try Self.requireNoPendingErasure(url)
         let current = try JournalV2Repository.inspectReadOnly(url: url, now: now)
+        try Self.requireNoPendingErasure(url)
         let selected = try Self.encode(catalog: current.catalog, period: period, now: now)
         self.period = period
         eventCount = selected.count
@@ -33,8 +35,16 @@ public struct WorktimeCalendarExport {
               !parent.starts(with: root)
         else { throw WorktimeCalendarExportError.invalidDestination }
         guard now >= loadedAt else { throw WorktimeCalendarExportError.stalePreview }
+        try Self.requireNoPendingErasure(url)
         _ = try JournalV2Repository.revalidateReadOnly(url: url, now: now, matching: source)
+        try Self.requireNoPendingErasure(url)
         try BackupFile.publish(bytes, to: destination)
+    }
+
+    private static func requireNoPendingErasure(_ url: URL) throws {
+        guard try !ManagedHistoryStartupFence.hasPending(in: url.deletingLastPathComponent()) else {
+            throw WorktimeCalendarExportError.stalePreview
+        }
     }
 
     private static func encode(

@@ -45,6 +45,16 @@ struct WorktimeCalendarExportTests {
             try export.write(from: url, to: live.appendingPathComponent("calendar.ics"), now: 800)
         }
         #expect(try Data(contentsOf: url) == bytes)
+        let marker = live.appendingPathComponent(ManagedHistoryErasureIntentFile.filename)
+        try BackupFile.publish(Data("pending".utf8), to: marker)
+        #expect(throws: WorktimeCalendarExportError.stalePreview) {
+            try export.write(from: url, to: root.appendingPathComponent("blocked.ics"), now: 800)
+        }
+        #expect(throws: WorktimeCalendarExportError.stalePreview) {
+            try WorktimeCalendarExport(url: url, now: 800, period: period)
+        }
+        #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("blocked.ics").path))
+        try FileManager.default.removeItem(at: marker)
         let activeID = try #require(active.catalog.activeID)
         _ = try repo.saveObservationCheckpoint(dayID: activeID, observedAt: 801, now: 801, matching: active)
         #expect(throws: JournalMigrationError.verificationFailed) {
