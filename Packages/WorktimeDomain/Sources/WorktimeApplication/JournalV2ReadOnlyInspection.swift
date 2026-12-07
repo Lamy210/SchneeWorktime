@@ -18,15 +18,17 @@ public struct JournalV2ReadOnlyInspection {
     public let lastObservedAt: Int64?
     public let history: WorktimeHistory
 
-    private let checkpoint: ObservationCheckpoint?
     private let source: JournalV2Session
 
     public init(
-        url: URL, now: Int64, offset: Int = 0, previous: JournalV2ReadOnlyInspection? = nil
+        url: URL, now: Int64, offset: Int = 0, previous: JournalV2ReadOnlyInspection? = nil,
+        period: WorktimeSummaryPeriod? = nil
     ) throws {
         let current = try JournalV2Repository.inspectReadOnly(url: url, now: now)
         if let previous {
-            guard previous.version == current.version, previous.checkpoint == current.checkpoint else {
+            guard previous.history.period == period,
+                  JournalV2Repository.sameCommittedState(previous.source, current)
+            else {
                 throw WorktimeHistoryError.stalePage
             }
         } else if offset != 0 {
@@ -40,10 +42,13 @@ public struct JournalV2ReadOnlyInspection {
         corrections = WorktimeCorrectionCounts(catalog: current.catalog).total
         activeDay = current.catalog.days.last.flatMap { $0.state == .ended ? nil : $0 }
         lastObservedAt = current.checkpoint?.observedAt
-        checkpoint = current.checkpoint
         history = try WorktimeHistory(
-            catalog: current.catalog, version: current.version, now: now, offset: offset
+            catalog: current.catalog, version: current.version, now: now, offset: offset, period: period
         )
+    }
+
+    public func matchesCommittedState(_ other: Self) -> Bool {
+        JournalV2Repository.sameCommittedState(source, other.source)
     }
 
     /// Fixed end time from the displayed read-only snapshot. No automatic clock-out.

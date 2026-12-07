@@ -67,12 +67,14 @@ public struct WorktimeCalendarExport {
             guard start < end, end <= now else { throw WorktimeCalendarExportError.invalidDate }
             count += 1
             guard count <= 10000 else { throw WorktimeCalendarExportError.tooManyEvents }
+            let startedAt = try date(start, formatter: formatter)
+            let endedAt = try date(end, formatter: formatter)
             lines += [
                 "BEGIN:VEVENT",
                 "UID:\(day.id.uuidString.lowercased())@schneeworktime.local",
                 "DTSTAMP:\(stamp)",
-                "DTSTART:\(try date(start, formatter: formatter))",
-                "DTEND:\(try date(end, formatter: formatter))",
+                "DTSTART:\(startedAt)",
+                "DTEND:\(endedAt)",
                 "SUMMARY:勤務記録（始業〜退勤）",
                 "DESCRIPTION:Clock-in to clock-out span. Not net work time.",
                 "CLASS:PRIVATE",
