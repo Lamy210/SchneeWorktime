@@ -5,7 +5,7 @@
 
     struct WorktimePlanFixedEditor: View {
         let seed: String
-        let onSave: (String) -> Void
+        let onSave: (String) -> Bool
         @State private var expanded = false
         @State private var start = "10:00"
         @State private var end = "18:00"
@@ -41,8 +41,7 @@
                 }
                 HStack {
                     Button("この予定を保存") {
-                        if let candidate {
-                            onSave(candidate.encoded)
+                        if let candidate, onSave(candidate.encoded) {
                             expanded = false
                         }
                     }

@@ -51,7 +51,7 @@
                 WorktimePlanFixedEditor(seed: fixedSeed(plan.weekdays[weekday])) { value in
                     updateWeekday(.fixed(value))
                 }
-                .id("weekday-\(weekday)-\(label(plan.weekdays[weekday]))")
+                .id("weekday-\(weekday)-\(fixedSeed(plan.weekdays[weekday]))-\(stored)")
                 Button("現在の固定勤務設定をテンプレートに登録") {
                     updateWeekday(.fixed(fixed))
                 }
@@ -72,7 +72,7 @@
                 WorktimePlanFixedEditor(seed: fixedSeed(plan.entry(on: date))) { value in
                     updateDate(.fixed(value))
                 }
-                .id("date-\(date.timeIntervalSince1970)-\(label(plan.entry(on: date)))")
+                .id("date-\(date.timeIntervalSince1970)-\(fixedSeed(plan.entry(on: date)))-\(stored)")
                 Button("現在の固定勤務設定をこの日に登録") {
                     updateDate(.fixed(fixed))
                 }
@@ -106,25 +106,31 @@
             }
         }
 
-        private func updateWeekday(_ entry: WorktimePlan.Entry?) {
-            guard var plan else { return }
+        @discardableResult
+        private func updateWeekday(_ entry: WorktimePlan.Entry?) -> Bool {
+            guard var plan else { return false }
             do {
                 try plan.setWeekday(weekday, entry: entry)
                 stored = try plan.encoded()
                 notice = "曜日別予定を保存しました。"
+                return true
             } catch {
                 notice = "予定を保存できません。設定を確認してください。"
+                return false
             }
         }
 
-        private func updateDate(_ entry: WorktimePlan.Entry?) {
-            guard var plan else { return }
+        @discardableResult
+        private func updateDate(_ entry: WorktimePlan.Entry?) -> Bool {
+            guard var plan else { return false }
             do {
                 try plan.setOverride(on: date, entry: entry)
                 stored = try plan.encoded()
                 notice = "個別日の予定を保存しました。"
+                return true
             } catch {
                 notice = "予定を保存できません。設定を確認してください。"
+                return false
             }
         }
     }

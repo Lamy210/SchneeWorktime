@@ -43,7 +43,28 @@ The system SHALL distinguish explicitly declared rest totals with unknown placem
 - **WHEN** 位置不明の追加休憩がある
 - **THEN** 実働の合計値は計算してよいが、目標達成の正確な時刻を表示しない
 
-### Implementation gate
-Duration-only rest is not a timed interval. Before enabling persistence, validate Journal replay and backup/rollback,
-CSV with explicit unplaced-rest metadata, historical corrections, summary/calendar and timeline projections,
-and resume semantics. The pure calculation does not authorize durable writes.
+#### Scenario: Persisted rest total is safely replayed
+- **WHEN** A declared total is saved, replayed, exported or restored
+- **THEN** The system SHALL preserve the unknown placement and audit record without inventing intervals or allowing incompatible edits or resume until the declaration is cleared
+
+### Requirement: Completed attendance notes
+The system SHALL allow an explicit bounded note on an ended workday only when no active workday exists. Notes SHALL be independent of attendance totals and SHALL use version-fenced preview and commit. Note events SHALL be retained in JSON backups and replay, including prior values after clearing; CSV SHALL exclude note text.
+
+#### Scenario: Edit and clear note
+- **WHEN** 利用者が終了済み勤務のメモを保存または解除する
+- **THEN** 勤務区間と実働は変わらず、Journalとバックアップに変更イベントが残る
+
+#### Scenario: Stale note preview
+- **WHEN** メモの編集中または確定前に保存済み世代が変わる
+- **THEN** 古い確認を拒否し再読込を要求する
+
+### Requirement: Date-filtered history and planned comparison
+The system SHALL filter the validated completed-workday catalog by start date before pagination. Monthly comparisons SHALL label the current plan as a reference, not a historical schedule snapshot, and SHALL distinguish missing records, holidays and leave from recorded work.
+
+#### Scenario: Search older records
+- **WHEN** 直近30件より古い始業日を検索する
+- **THEN** その日の終了済み勤務を全履歴から検索し、古い世代のページ継続を拒否する
+
+#### Scenario: Planned day without a record
+- **WHEN** 月間予定と実績を比較する
+- **THEN** 未記録・未来予定・休日休暇を実働ゼロと同一視せず、現在の設定に基づく参考比較と表示する
