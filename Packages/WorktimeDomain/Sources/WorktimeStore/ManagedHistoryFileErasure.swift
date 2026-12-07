@@ -101,7 +101,7 @@ enum ManagedHistoryFileErasure {
 
     static func advance(
         databaseURL: URL, intent: ManagedHistoryErasureIntent, now: Int64,
-        afterUnlink: () throws -> Void = {}
+        afterArm: () throws -> Void = {}, afterUnlink: () throws -> Void = {}
     ) throws -> ManagedHistoryErasureStep {
         let root = databaseURL.deletingLastPathComponent()
         let inventory = try inspect(databaseURL: databaseURL, intent: intent, now: now)
@@ -117,6 +117,7 @@ enum ManagedHistoryFileErasure {
             try ManagedHistoryErasureProgressFile.replace(armed, in: root, matching: loaded.bytes)
             loaded = try ManagedHistoryErasureProgressFile.load(in: root, intent: intent)
             guard loaded.progress == armed else { throw ManagedHistoryPersistenceError.verificationFailed }
+            try afterArm()
         }
         let current = try inspect(databaseURL: databaseURL, intent: intent, now: now)
         guard loaded.progress.permits(current, intent: intent) else {
