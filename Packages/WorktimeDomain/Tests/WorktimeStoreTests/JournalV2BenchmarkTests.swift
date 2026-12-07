@@ -13,7 +13,7 @@ struct JournalV2BenchmarkTests {
     }
 
     private func withFixture(
-        days: Int, paddedActive: Bool = false,
+        days: Int, paddedActive: Bool = false, gapHeadroom: Bool = false,
         _ body: (URL, JournalV2Repository, JournalV2Session, Int64) throws -> Void
     ) throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -30,7 +30,7 @@ struct JournalV2BenchmarkTests {
         }
         let archive = root.appendingPathComponent("benchmark.json")
         let now = Int64(days) * 86400 + 36000
-        let bytes = try makeArchive(days, paddedActive: paddedActive)
+        let bytes = try makeArchive(days, paddedActive: paddedActive, gapHeadroom: gapHeadroom)
         try BackupFile.publish(bytes, to: archive, maxBytes: JournalV2Backup.maxBytes)
         let candidate = try JournalV2IsolatedRecovery.create(
             archive: archive, liveDatabase: live.appendingPathComponent("worktime.sqlite"), in: output, now: now
@@ -40,7 +40,7 @@ struct JournalV2BenchmarkTests {
         try body(candidate.databaseURL, repository, session, now)
     }
 
-    private func makeArchive(_ days: Int, paddedActive: Bool) throws -> Data {
+    private func makeArchive(_ days: Int, paddedActive: Bool, gapHeadroom: Bool) throws -> Data {
         var events: [Data] = []
         let encoder = JSONEncoder()
         for index in 0 ..< days {
@@ -54,12 +54,17 @@ struct JournalV2BenchmarkTests {
         }
         if paddedActive {
             let now = Int64(days) * 86400 + 36000
-            let start = JournalCommand.clockIn(id: UUID(), target: 25200, expectedRest: 3600)
+            let id = UUID()
+            let start = JournalCommand.clockIn(id: id, target: 25200, expectedRest: 3600)
             try events.append(encoder.encode(JournalEvent(action: .command(start, at: now), now: now)))
+            let gap = JournalEvent(action: .observation(dayID: id, start: now, end: now + 10), now: now + 10)
+            let gapRow = try JournalRowCodec.encode(gap, sequence: Int64(events.count + 1))
+            let extra = gapHeadroom ? gapRow.payload.count : 0
             // JSON permits trailing whitespace. Use exact real payload sizes, not a fake capacity value.
-            events = events.map { bytes in
+            events = events.enumerated().map { index, bytes in
                 var padded = bytes
-                padded.append(Data(repeating: 0x20, count: JournalRowCodec.maxRowBytes - bytes.count))
+                let capacity = JournalRowCodec.maxRowBytes - (index == 0 ? extra : 0)
+                padded.append(Data(repeating: 0x20, count: capacity - bytes.count))
                 return padded
             }
         }
@@ -107,6 +112,37 @@ struct JournalV2BenchmarkTests {
             }
             #expect(try JournalV2Repository.sameCommittedState(checked, repository.load(now: now + 10)))
             try verifyReservedExit(repository, session: checked, dayID: id, now: now)
+        }
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["WORKTIME_CAPACITY_STRESS"] == "1"))
+    func `consecutive gaps cannot consume the final byte reserve`() throws {
+        try withFixture(days: 511, paddedActive: true, gapHeadroom: true) { url, repository, session, now in
+            let id = try #require(session.catalog.activeID)
+            let first = try repository.recordObservation(
+                dayID: id, gap: .init(start: now, end: now + 10), now: now + 10,
+                matching: session, observedAt: now + 10
+            )
+            #expect(first.journalCapacity.remainingBytes == JournalRowCodec.maxRowBytes)
+            #expect(first.checkpoint?.observedAt == now + 10)
+            let bytes = try Data(contentsOf: url)
+            #expect(throws: CatalogPersistenceError.reservedExitCapacity) {
+                try repository.recordObservation(
+                    dayID: id, gap: .init(start: now + 10, end: now + 20),
+                    now: now + 20, matching: first, observedAt: now + 20
+                )
+            }
+            #expect(try Data(contentsOf: url) == bytes)
+            let saved = try repository.load(now: now + 20)
+            #expect(JournalV2Repository.sameCommittedState(first, saved))
+            let ended = try repository.closeUnobservedWorkday(at: now + 20, now: now + 20, matching: saved)
+            #expect(ended.catalog.activeID == nil)
+            #expect(ended.checkpoint == nil)
+            let snapshot = try ended.catalog.snapshot(dayID: id, now: now + 20)
+            #expect(snapshot.bounds.lower == 0)
+            #expect(snapshot.bounds.upper == 20)
+            let backup = try repository.makeBackup(now: now + 20, matching: ended)
+            #expect(try JournalV2Backup.inspect(backup, now: now + 20).catalog == ended.catalog)
         }
     }
 

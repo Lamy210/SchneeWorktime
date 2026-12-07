@@ -246,4 +246,57 @@ struct ManagedHistoryFileErasureTests {
             #expect(saved.version.epoch == intent.sourceEpoch)
         }
     }
+
+    @Test func `interruption after durable arm preserves files until explicit resume`() throws {
+        try fixture { url, repository, intent in
+            let root = url.deletingLastPathComponent()
+            let directory = root.appendingPathComponent(ManagedHistoryInventory.directoryName)
+            try reset(repository, intent: intent)
+            try ManagedHistoryFileErasure.initialize(databaseURL: url, intent: intent, now: 105)
+            #expect(throws: ManagedHistoryPersistenceError.verificationFailed) {
+                try ManagedHistoryFileErasure.advance(databaseURL: url, intent: intent, now: 106, afterArm: .init {
+                    throw ManagedHistoryPersistenceError.verificationFailed
+                })
+            }
+            let progress = try ManagedHistoryErasureProgressFile.load(in: root, intent: intent)
+            #expect(progress.progress.armed)
+            #expect(progress.progress.completedCount == 0)
+            let files = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+            #expect(files.sorted() == intent.registry.entries.map(\.name).sorted())
+            let plan = try ManagedErasureRecovery.preview(databaseURL: url, now: 107)
+            #expect(plan.snapshot == .progress(completed: 0, total: 2, armed: true))
+            try ManagedErasureRecovery.resume(plan, consent: "全履歴削除を再開", notificationsSettled: true, now: 108)
+            #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path).isEmpty)
+            #expect(try !ManagedHistoryStartupFence.hasPending(in: root))
+        }
+    }
+
+    @Test func `replacement after arm is not deleted and durable fence remains`() throws {
+        try fixture { url, repository, intent in
+            let root = url.deletingLastPathComponent()
+            let directory = root.appendingPathComponent(ManagedHistoryInventory.directoryName)
+            let entry = try #require(intent.registry.entries.min { $0.name < $1.name })
+            let file = directory.appendingPathComponent(entry.name)
+            let preserved = root.appendingPathComponent("preserved.json")
+            let original = try Data(contentsOf: file)
+            let replacement = Data("synthetic replacement".utf8)
+            try reset(repository, intent: intent)
+            try ManagedHistoryFileErasure.initialize(databaseURL: url, intent: intent, now: 105)
+            #expect(throws: ManagedHistoryPersistenceError.incompleteInventory) {
+                try ManagedHistoryFileErasure.advance(databaseURL: url, intent: intent, now: 106, afterArm: .init {
+                    try FileManager.default.moveItem(at: file, to: preserved)
+                    try BackupFile.publish(replacement, to: file)
+                })
+            }
+            #expect(try Data(contentsOf: file) == replacement)
+            #expect(try Data(contentsOf: preserved) == original)
+            let progress = try ManagedHistoryErasureProgressFile.load(in: root, intent: intent).progress
+            #expect(progress.armed)
+            #expect(progress.completedCount == 0)
+            #expect(try ManagedHistoryStartupFence.hasPending(in: root))
+            #expect(throws: ManagedErasureRecoveryError.notResumable) {
+                try ManagedErasureRecovery.preview(databaseURL: url, now: 107)
+            }
+        }
+    }
 }
