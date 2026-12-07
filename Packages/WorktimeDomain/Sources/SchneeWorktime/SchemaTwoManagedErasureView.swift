@@ -11,7 +11,7 @@
 
         var body: some View {
             DisclosureGroup("DBと登録済み管理ファイルを全履歴消去") {
-                Text("勤務履歴・訂正・観測情報と登録済みバックアップ・診断ファイルを消去します。")
+                Text("勤務履歴・訂正・観測情報・メモと登録済みバックアップ・診断ファイルを消去します。")
                     .font(.caption)
                 Text("外部JSON/CSV、設定、別コピー、旧復旧候補は対象外です。物理消去ではありません。")
                     .font(.caption)
@@ -36,6 +36,7 @@
             let scope = value.scope
             return VStack(alignment: .leading, spacing: 5) {
                 Text("勤務日：\(scope.workdays)件／訂正：\(scope.corrections)件")
+                Text("現在の勤務メモ：\(scope.currentNotes)件（過去のメモ変更履歴もDB内に含む）")
                 Text("バックアップ：\(scope.registeredBackups)件／診断：\(scope.registeredDiagnostics)件")
                 Text("照合済み：\(scope.verifiedFiles)件／revision：\(scope.version.revision)")
                 if scope.hasActiveWorkday {

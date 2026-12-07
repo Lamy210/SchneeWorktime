@@ -64,6 +64,7 @@
             let scope = value.scope
             return VStack(alignment: .leading, spacing: 4) {
                 Text("勤務日：\(scope.workdays)件／訂正：\(scope.corrections)件")
+                Text("現在の勤務メモ：\(scope.currentNotes)件（過去のメモ変更履歴もDB内に含む）")
                 Text("revision：\(scope.version.revision)")
                 if scope.hasActiveWorkday {
                     Text("現在の未終了勤務も対象です。").foregroundStyle(.orange)

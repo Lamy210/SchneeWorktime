@@ -7,17 +7,7 @@ struct WorktimeCorrectionCounts {
     let total: Int
 
     init(catalog: WorkdayCatalog) {
-        var counts: [UUID: Int] = [:]
-        for audit in catalog.reviewAudit {
-            counts[audit.dayID, default: 0] += 1
-        }
-        for audit in catalog.manualAttendanceAudit where audit.previousIntervals != nil {
-            counts[audit.dayID, default: 0] += 1
-        }
-        for audit in catalog.declaredRestAudit {
-            counts[audit.dayID, default: 0] += 1
-        }
-        byDay = counts
-        total = counts.values.reduce(0, +)
+        byDay = catalog.correctionCountsByDay
+        total = byDay.values.reduce(0, +)
     }
 }

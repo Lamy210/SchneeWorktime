@@ -1,4 +1,5 @@
 import Foundation
+import WorktimeDomain
 
 #if canImport(Darwin)
     import Darwin
@@ -16,6 +17,7 @@ public struct ManagedHistoryScopePreview: Sendable, Equatable {
     public let version: StoreVersion
     public let workdays: Int
     public let corrections: Int
+    public let currentNotes: Int
     public let hasActiveWorkday: Bool
     public let state: ManagedHistoryScopeState
     public let registeredBackups: Int
@@ -68,7 +70,8 @@ enum ManagedHistoryScopeReader {
         let items = inventory?.items ?? []
         return ManagedHistoryScopePreview(
             version: session.version, workdays: session.catalog.days.count,
-            corrections: session.catalog.reviewAudit.count, hasActiveWorkday: session.catalog.activeID != nil,
+            corrections: session.catalog.correctionCount, currentNotes: session.catalog.attendanceNotes.count,
+            hasActiveWorkday: session.catalog.activeID != nil,
             state: state, registeredBackups: entries.filter { $0.kind == .backup }.count,
             registeredDiagnostics: entries.filter { $0.kind == .diagnostic }.count,
             verifiedFiles: items.filter { $0.status == .verified }.count,
