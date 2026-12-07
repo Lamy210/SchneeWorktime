@@ -32,6 +32,7 @@
                     SchemaTwoDashboardHeader(glance: model.schemaTwoWorkGlance ?? model.glance, compact: false)
                     Text("打刻と実績の編集はメニューバーから行います。").font(.caption)
                     WorktimeSummaryView(model: model, initiallyExpanded: true)
+                    WorktimeCalendarExportView(model: model)
                 }
                 .padding(20)
             }
