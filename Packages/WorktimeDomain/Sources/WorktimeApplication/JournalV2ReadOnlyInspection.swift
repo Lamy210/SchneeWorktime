@@ -18,7 +18,6 @@ public struct JournalV2ReadOnlyInspection {
     public let lastObservedAt: Int64?
     public let history: WorktimeHistory
 
-    private let checkpoint: ObservationCheckpoint?
     private let source: JournalV2Session
 
     public init(
@@ -43,10 +42,13 @@ public struct JournalV2ReadOnlyInspection {
         corrections = WorktimeCorrectionCounts(catalog: current.catalog).total
         activeDay = current.catalog.days.last.flatMap { $0.state == .ended ? nil : $0 }
         lastObservedAt = current.checkpoint?.observedAt
-        checkpoint = current.checkpoint
         history = try WorktimeHistory(
             catalog: current.catalog, version: current.version, now: now, offset: offset, period: period
         )
+    }
+
+    public func matchesCommittedState(_ other: Self) -> Bool {
+        JournalV2Repository.sameCommittedState(source, other.source)
     }
 
     /// Fixed end time from the displayed read-only snapshot. No automatic clock-out.

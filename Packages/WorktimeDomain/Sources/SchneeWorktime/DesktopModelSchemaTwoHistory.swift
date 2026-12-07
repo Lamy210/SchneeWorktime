@@ -14,11 +14,17 @@
             period: WorktimeSummaryPeriod? = nil
         ) throws -> JournalV2ReadOnlyInspection {
             guard schemaTwoReadOnlyHistoryAvailable else { throw WorktimeHistoryError.stalePage }
-            let snapshot = try JournalV2ReadOnlyInspection(
-                url: databaseURL(), now: Self.sample().wall, period: period
-            )
-            schemaTwoInspection = snapshot
-            return snapshot
+            let url = try databaseURL()
+            let now = try Self.sample().wall
+            let initial = try JournalV2ReadOnlyInspection(url: url, now: now)
+            if let period {
+                let filtered = try JournalV2ReadOnlyInspection(url: url, now: now, period: period)
+                guard initial.matchesCommittedState(filtered) else { throw WorktimeHistoryError.stalePage }
+                schemaTwoInspection = initial
+                return filtered
+            }
+            schemaTwoInspection = initial
+            return initial
         }
 
         /// Every page performs a strict SQLite read-only Journal replay.
@@ -28,8 +34,7 @@
         ) throws -> JournalV2ReadOnlyInspection {
             guard schemaTwoReadOnlyHistoryAvailable,
                   let displayed = schemaTwoInspection,
-                  displayed.version == previous.version,
-                  displayed.lastObservedAt == previous.lastObservedAt
+                  displayed.matchesCommittedState(previous)
             else { throw WorktimeHistoryError.stalePage }
             return try JournalV2ReadOnlyInspection(
                 url: databaseURL(), now: Self.sample().wall, offset: offset, previous: previous,

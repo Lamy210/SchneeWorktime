@@ -13,13 +13,10 @@
 
         private var displayed: JournalV2ReadOnlyInspection? {
             guard !invalidated, let initial = model.schemaTwoInspection else { return nil }
-            guard initial.history.period == (try? searchPeriod()) else { return nil }
-            if let page, page.version == initial.version, page.lastObservedAt == initial.lastObservedAt,
-               page.history.period == initial.history.period
-            {
+            if let page, page.matchesCommittedState(initial), page.history.period == (try? searchPeriod()) {
                 return page
             }
-            return initial
+            return filterByDate ? nil : initial
         }
 
         var body: some View {
