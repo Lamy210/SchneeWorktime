@@ -275,7 +275,7 @@ struct ManagedHistoryFileErasureTests {
         try fixture { url, repository, intent in
             let root = url.deletingLastPathComponent()
             let directory = root.appendingPathComponent(ManagedHistoryInventory.directoryName)
-            let entry = try #require(intent.registry.entries.sorted { $0.name < $1.name }.first)
+            let entry = try #require(intent.registry.entries.min { $0.name < $1.name })
             let file = directory.appendingPathComponent(entry.name)
             let preserved = root.appendingPathComponent("preserved.json")
             let original = try Data(contentsOf: file)
