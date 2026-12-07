@@ -86,6 +86,11 @@ enum ManagedHistoryErasureStep: Equatable {
 /// lock, stop notifications/writers, and obtain explicit confirmation.
 /// No startup path invokes it automatically, and it never clears the fence.
 enum ManagedHistoryFileErasure {
+    /// Internal test fault, wrapped so existing trailing closures remain afterUnlink.
+    struct ArmFault {
+        let invoke: () throws -> Void
+    }
+
     static func initialize(databaseURL: URL, intent: ManagedHistoryErasureIntent, now: Int64) throws {
         let root = databaseURL.deletingLastPathComponent()
         let inventory = try inspect(databaseURL: databaseURL, intent: intent, now: now)
@@ -101,7 +106,7 @@ enum ManagedHistoryFileErasure {
 
     static func advance(
         databaseURL: URL, intent: ManagedHistoryErasureIntent, now: Int64,
-        afterArm: () throws -> Void = {}, afterUnlink: () throws -> Void = {}
+        afterArm: ArmFault? = nil, afterUnlink: () throws -> Void = {}
     ) throws -> ManagedHistoryErasureStep {
         let root = databaseURL.deletingLastPathComponent()
         let inventory = try inspect(databaseURL: databaseURL, intent: intent, now: now)
@@ -117,7 +122,7 @@ enum ManagedHistoryFileErasure {
             try ManagedHistoryErasureProgressFile.replace(armed, in: root, matching: loaded.bytes)
             loaded = try ManagedHistoryErasureProgressFile.load(in: root, intent: intent)
             guard loaded.progress == armed else { throw ManagedHistoryPersistenceError.verificationFailed }
-            try afterArm()
+            try afterArm?.invoke()
         }
         let current = try inspect(databaseURL: databaseURL, intent: intent, now: now)
         guard loaded.progress.permits(current, intent: intent) else {

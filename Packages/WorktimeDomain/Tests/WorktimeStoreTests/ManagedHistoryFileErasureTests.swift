@@ -254,7 +254,7 @@ struct ManagedHistoryFileErasureTests {
             try reset(repository, intent: intent)
             try ManagedHistoryFileErasure.initialize(databaseURL: url, intent: intent, now: 105)
             #expect(throws: ManagedHistoryPersistenceError.verificationFailed) {
-                try ManagedHistoryFileErasure.advance(databaseURL: url, intent: intent, now: 106, afterArm: {
+                try ManagedHistoryFileErasure.advance(databaseURL: url, intent: intent, now: 106, afterArm: .init {
                     throw ManagedHistoryPersistenceError.verificationFailed
                 })
             }
@@ -283,7 +283,7 @@ struct ManagedHistoryFileErasureTests {
             try reset(repository, intent: intent)
             try ManagedHistoryFileErasure.initialize(databaseURL: url, intent: intent, now: 105)
             #expect(throws: ManagedHistoryPersistenceError.incompleteInventory) {
-                try ManagedHistoryFileErasure.advance(databaseURL: url, intent: intent, now: 106, afterArm: {
+                try ManagedHistoryFileErasure.advance(databaseURL: url, intent: intent, now: 106, afterArm: .init {
                     try FileManager.default.moveItem(at: file, to: preserved)
                     try BackupFile.publish(replacement, to: file)
                 })
