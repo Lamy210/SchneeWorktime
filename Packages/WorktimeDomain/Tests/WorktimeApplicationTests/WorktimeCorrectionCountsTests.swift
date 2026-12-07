@@ -33,6 +33,8 @@ struct WorktimeCorrectionCountsTests {
         let counts = WorktimeCorrectionCounts(catalog: cleared.catalog)
         #expect(counts.byDay[id] == 3)
         #expect(counts.total == 3)
+        #expect(try repo.previewReset(now: 1004, matching: cleared).corrections == 3)
+        #expect(try repo.previewManagedHistory(now: 1004, matching: cleared).corrections == 3)
         let inspection = try JournalV2ReadOnlyInspection(url: url, now: 1004)
         #expect(inspection.corrections == 3)
         #expect(inspection.history.rows.first?.corrections == 3)

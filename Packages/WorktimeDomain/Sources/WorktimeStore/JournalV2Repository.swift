@@ -236,6 +236,7 @@ public struct JournalV2ResetPreview {
     public let version: StoreVersion
     public let workdays: Int
     public let corrections: Int
+    public let currentNotes: Int
     public let hasActiveWorkday: Bool
     fileprivate let session: JournalV2Session
 }
@@ -247,7 +248,7 @@ public extension JournalV2Repository {
         let current = try revalidate(session, now: now)
         return JournalV2ResetPreview(
             version: current.version, workdays: current.catalog.days.count,
-            corrections: current.catalog.reviewAudit.count,
+            corrections: current.catalog.correctionCount, currentNotes: current.catalog.attendanceNotes.count,
             hasActiveWorkday: current.catalog.activeID != nil, session: current
         )
     }
