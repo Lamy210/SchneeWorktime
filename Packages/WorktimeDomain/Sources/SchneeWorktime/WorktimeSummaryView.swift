@@ -207,7 +207,9 @@
                 } else {
                     anchor = try model.refreshSchemaTwoReadOnlyHistory()
                 }
-                let value = try anchor.summary(from: model.databaseURL(), period: period, now: sample.wall)
+                let now = try DesktopModel.sample().wall
+                guard now >= sample.wall else { throw WorktimeSummaryError.staleSummary }
+                let value = try anchor.summary(from: model.databaseURL(), period: period, now: now)
                 readOnlyAnchor = anchor
                 return value
             }
