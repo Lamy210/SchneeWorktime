@@ -27,6 +27,7 @@ struct WorktimeHistorySearchTests {
         }
         let now: Int64 = 3_000_000
         let controller = try JournalV2WorktimeController(url: url, sample: ClockSample(wall: now, uptime: 1))
+        let bytes = try Data(contentsOf: url)
         let ordinary = try controller.recentHistory(now: now)
         #expect(!ordinary.rows.contains { $0.id == id })
         let period = try WorktimeSummaryPeriod(containing: 100, unit: .day, timeZoneID: "UTC")
@@ -39,6 +40,16 @@ struct WorktimeHistorySearchTests {
         #expect(throws: WorktimeHistoryError.stalePage) {
             try controller.searchHistory(period: period, now: now, previous: ordinary)
         }
+        let initial = try JournalV2ReadOnlyInspection(url: url, now: now)
+        let filtered = try JournalV2ReadOnlyInspection(url: url, now: now, period: period)
+        #expect(filtered.history.rows.map(\.id) == [id])
+        #expect(throws: WorktimeHistoryError.stalePage) {
+            try JournalV2ReadOnlyInspection(url: url, now: now, previous: initial, period: period)
+        }
+        #expect(throws: WorktimeHistoryError.stalePage) {
+            try JournalV2ReadOnlyInspection(url: url, now: now, previous: filtered)
+        }
+        #expect(try Data(contentsOf: url) == bytes)
         #expect(try repo.load(now: now).version == session.version)
     }
 }

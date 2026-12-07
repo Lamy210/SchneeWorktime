@@ -7,14 +7,16 @@
         @ObservedObject var model: DesktopModel
         @State private var page: JournalV2ReadOnlyInspection?
         @State private var invalidated = false
+        @State private var filterByDate = false
+        @State private var selectedDate = Date()
         @State private var notice: String?
 
         private var displayed: JournalV2ReadOnlyInspection? {
             guard !invalidated, let initial = model.schemaTwoInspection else { return nil }
-            if let page, page.version == initial.version, page.lastObservedAt == initial.lastObservedAt {
+            if let page, page.matchesCommittedState(initial), page.history.period == (try? searchPeriod()) {
                 return page
             }
-            return initial
+            return filterByDate ? nil : initial
         }
 
         var body: some View {
@@ -22,7 +24,13 @@
                 VStack(alignment: .leading, spacing: 8) {
                     Label("勤務履歴（読み取り専用）", systemImage: "lock.shield").font(.title2)
                     Text("勤務記録モードを開始せずに閲覧できます。観測・打刻・訂正は実行しません。").font(.caption)
-                    Button("最新履歴を読み込む") { refresh() }
+                    Toggle("始業日で絞り込む", isOn: $filterByDate)
+                        .onChange(of: filterByDate) { _, _ in refresh() }
+                    if filterByDate {
+                        DatePicker("対象日", selection: $selectedDate, in: ...Date(), displayedComponents: .date)
+                            .onChange(of: selectedDate) { _, _ in refresh() }
+                    }
+                    Button("履歴を読み込む") { refresh() }
                         .disabled(!model.schemaTwoReadOnlyHistoryAvailable)
                     if let snapshot = displayed {
                         pageContent(snapshot)
@@ -57,9 +65,17 @@
             }
         }
 
+        private func searchPeriod() throws -> WorktimeSummaryPeriod? {
+            guard filterByDate else { return nil }
+            return try WorktimeSummaryPeriod(
+                containing: Int64(selectedDate.timeIntervalSince1970.rounded(.down)),
+                unit: .day, timeZoneID: TimeZone.current.identifier
+            )
+        }
+
         private func refresh() {
             do {
-                page = try model.refreshSchemaTwoReadOnlyHistory()
+                page = try model.refreshSchemaTwoReadOnlyHistory(period: searchPeriod())
                 invalidated = false
                 notice = nil
             } catch {
