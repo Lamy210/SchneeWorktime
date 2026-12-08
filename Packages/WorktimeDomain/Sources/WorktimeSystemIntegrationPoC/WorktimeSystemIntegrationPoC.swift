@@ -6,8 +6,13 @@
 
     /// Compiled only in the isolated PoC target. Not embedded in the release app.
     struct OpenWorktimePoCIntent: AppIntent {
-        static var title: LocalizedStringResource { "SchneeWorktimeを開く（PoC）" }
-        static var openAppWhenRun: Bool { true }
+        static var title: LocalizedStringResource {
+            "SchneeWorktimeを開く（PoC）"
+        }
+
+        static var openAppWhenRun: Bool {
+            true
+        }
 
         func perform() async throws -> some IntentResult {
             // A launch request only. No DB, clock, notification or attendance action.
