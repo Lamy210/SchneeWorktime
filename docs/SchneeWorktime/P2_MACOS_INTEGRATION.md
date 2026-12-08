@@ -20,3 +20,9 @@ P0正式Releaseの合格条件を緩和しない。P2は独立評価し、実機
 - Apple App Shortcuts: https://developer.apple.com/design/human-interface-guidelines/app-shortcuts
 - Apple App Intents runtime: https://developer.apple.com/documentation/appintents/configuring-the-runtime-behavior-of-your-app-intents
 - Apple EventKit access: https://developer.apple.com/documentation/eventkit/accessing-the-event-store
+
+## コンパイルPoC（2026-12-08）
+
+専用SwiftPM target WorktimeSystemIntegrationPoCを追加。既存アプリの依存関係に含めず、現行RCには組み込まない。AppIntentは起動要求のみ、WidgetKitはサンプル表示と未確認のtimelineのみ。実データ・App Group・DB・通知・打刻にアクセスしない。期限付き表示projectionの境界試験を追加し、macOS Tests workflowでtargetを明示ビルドする。
+
+実機ではXcodeによるメタデータ生成、アプリ/extension組み立て、ad-hoc署名、Shortcuts発見、Widget追加・更新を別途検証する必要がある。コンパイル成功はシステムからの発見や利用可能性を意味しない。実データ連携、Control Center、EventKit、公開バンドルへの導入は未実装。既存macOS 15への互換性のため openAppWhenRun を使用する。新しいsupportedModesとの互換性は配布PoCで検証する。
