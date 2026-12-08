@@ -72,6 +72,33 @@ public struct JournalV2ReadOnlyInspection {
         _ = try JournalV2Repository.revalidateReadOnly(url: url, now: now, matching: source)
     }
 
+    /// Revalidate the exact saved generation before projecting completed-day totals.
+    /// The active day and any elapsed time since the checkpoint are excluded.
+    public func summary(from url: URL, period: WorktimeSummaryPeriod, now: Int64) throws -> WorktimeSummary {
+        let root = url.deletingLastPathComponent()
+        guard now >= loadedAt, try !ManagedHistoryStartupFence.hasPending(in: root) else {
+            throw WorktimeSummaryError.staleSummary
+        }
+        let current = try JournalV2Repository.revalidateReadOnly(url: url, now: now, matching: source)
+        guard try !ManagedHistoryStartupFence.hasPending(in: root) else {
+            throw WorktimeSummaryError.staleSummary
+        }
+        return try WorktimeSummary(catalog: current.catalog, version: current.version, period: period, now: now)
+    }
+
+    public func writeSummaryCSV(
+        _ displayed: WorktimeSummary, from url: URL, to destination: URL, now: Int64
+    ) throws {
+        let root = url.resolvingSymlinksInPath().deletingLastPathComponent().pathComponents
+        let parent = destination.deletingLastPathComponent().resolvingSymlinksInPath().pathComponents
+        guard url.isFileURL, destination.isFileURL, destination.pathExtension == "csv",
+              !parent.starts(with: root)
+        else { throw BackupFileError.invalidDestination }
+        let current = try summary(from: url, period: displayed.period, now: now)
+        _ = try WorktimeReportText.encode(current, matching: displayed)
+        try BackupFile.publish(WorktimeSummaryCSV.encode(displayed), to: destination)
+    }
+
     /// A backup from a read-only preview cannot advance the clock, append
     /// attendance or silently restore an unobserved interval.
     public func writeBackup(from url: URL, to destination: URL, now: Int64) throws {

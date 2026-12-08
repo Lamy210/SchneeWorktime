@@ -11,6 +11,7 @@
         @State private var unit: WorktimeSummaryUnit = .week
         @State private var selectedDate = Date()
         @State private var summary: WorktimeSummary?
+        @State private var readOnlyAnchor: JournalV2ReadOnlyInspection?
         @State private var notice: String?
 
         init(model: DesktopModel, initiallyExpanded: Bool = false) {
@@ -22,6 +23,9 @@
             DisclosureGroup("勤務の振り返り", isExpanded: $expanded) {
                 Text("退勤済み記録のみ。始業日の期間で集計し、正式な勤怠・給与・清算とは別です。")
                     .font(.caption)
+                if model.schemaTwoReadOnlyHistoryAvailable {
+                    Label("読み取り専用：打刻・観測は開始しません", systemImage: "lock.shield").font(.caption)
+                }
                 Picker("集計単位", selection: $unit) {
                     Text("日").tag(WorktimeSummaryUnit.day)
                     Text("週").tag(WorktimeSummaryUnit.week)
@@ -145,6 +149,8 @@
                     try current.writeSummaryCSV(value, to: destination, sample: sample)
                 } else if let current = model.controller, model.ready, model.schemaTwoWorkSession == nil {
                     try current.writeSummaryCSV(value, to: destination, sample: sample)
+                } else if let anchor = readOnlyAnchor, isCurrent(value) {
+                    try anchor.writeSummaryCSV(value, from: model.databaseURL(), to: destination, now: sample.wall)
                 } else {
                     throw WorktimeSummaryError.staleSummary
                 }
@@ -156,11 +162,12 @@
 
         private func reload() {
             summary = nil
+            readOnlyAnchor = nil
             notice = nil
             do {
                 let sample = try DesktopModel.sample()
                 let period = try WorktimeSummaryPeriod(
-                    containing: min(sample.wall, Int64(selectedDate.timeIntervalSince1970)),
+                    containing: min(sample.wall, Int64(selectedDate.timeIntervalSince1970.rounded(.down))),
                     unit: unit, timeZoneID: TimeZone.current.identifier
                 )
                 summary = try read(period, sample: sample)
@@ -188,6 +195,23 @@
             _ period: WorktimeSummaryPeriod, sample: ClockSample, previous: WorktimeSummary? = nil
         ) throws -> WorktimeSummary {
             guard available else { throw WorktimeSummaryError.staleSummary }
+            if model.schemaTwoReadOnlyHistoryAvailable {
+                let anchor: JournalV2ReadOnlyInspection
+                if let previous {
+                    guard let saved = readOnlyAnchor, isCurrent(previous) else {
+                        throw WorktimeSummaryError.staleSummary
+                    }
+                    anchor = saved
+                } else {
+                    anchor = try model.refreshSchemaTwoReadOnlyHistory()
+                }
+                let now = try DesktopModel.sample().wall
+                guard now >= sample.wall else { throw WorktimeSummaryError.staleSummary }
+                let value = try anchor.summary(from: model.databaseURL(), period: period, now: now)
+                readOnlyAnchor = anchor
+                return value
+            }
+            guard readOnlyAnchor == nil else { throw WorktimeSummaryError.staleSummary }
             if let current = model.schemaTwoWorkSession, !model.ready, model.controller == nil {
                 return try current.summary(period: period, sample: sample, previous: previous)
             }
@@ -199,7 +223,8 @@
 
         private var available: Bool {
             model.sessionLock != nil && !model.maintenanceInProgress && !model.schemaTwoWorkBusy &&
-                !model.choosingBackupDestination && (model.ready || model.schemaTwoWorkSession != nil)
+                !model.choosingBackupDestination &&
+                (model.ready || model.schemaTwoWorkSession != nil || model.schemaTwoReadOnlyHistoryAvailable)
         }
 
         private func selectionMatches(_ period: WorktimeSummaryPeriod) -> Bool {
@@ -209,6 +234,12 @@
         }
 
         private func isCurrent(_ value: WorktimeSummary) -> Bool {
+            if let anchor = readOnlyAnchor {
+                guard !model.ready, model.controller == nil, model.schemaTwoWorkSession == nil,
+                      let displayed = model.schemaTwoInspection
+                else { return false }
+                return anchor.version == value.version && anchor.matchesCommittedState(displayed)
+            }
             if let current = model.schemaTwoWorkSession, !model.ready, model.controller == nil {
                 return current.isCurrent(value)
             }
