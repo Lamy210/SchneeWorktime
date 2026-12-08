@@ -254,7 +254,7 @@ public struct JournalV2WorktimeController {
               current.endedDays == displayed.endedDays, current.uncertainDays == displayed.uncertainDays,
               current.dailyShortfall == displayed.dailyShortfall, current.dailySurplus == displayed.dailySurplus
         else { throw WorktimeSummaryError.staleSummary }
-        try BackupFile.publish(WorktimeSummaryCSV.encode(displayed), to: destination)
+        try BackupFile.publishVerified(WorktimeSummaryCSV.encode(displayed), to: destination)
     }
 
     private var activeWorkingDay: Workday? {

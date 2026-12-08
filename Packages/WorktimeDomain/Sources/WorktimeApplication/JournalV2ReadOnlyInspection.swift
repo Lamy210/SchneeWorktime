@@ -96,7 +96,7 @@ public struct JournalV2ReadOnlyInspection {
         else { throw BackupFileError.invalidDestination }
         let current = try summary(from: url, period: displayed.period, now: now)
         _ = try WorktimeReportText.encode(current, matching: displayed)
-        try BackupFile.publish(WorktimeSummaryCSV.encode(displayed), to: destination)
+        try BackupFile.publishVerified(WorktimeSummaryCSV.encode(displayed), to: destination)
     }
 
     /// A backup from a read-only preview cannot advance the clock, append

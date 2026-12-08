@@ -22,6 +22,19 @@ package enum BackupFile {
         try publish(data, to: url, maxBytes: maxBytes)
     }
 
+    /// Report success only after reading the published bytes through the private-file guard.
+    /// A failed verification is ambiguous: never remove or overwrite the destination.
+    package static func publishVerified(_ data: Data, to url: URL) throws {
+        try publishVerified(data, to: url, readback: { try load($0) })
+    }
+
+    static func publishVerified(_ data: Data, to url: URL, readback: (URL) throws -> Data) throws {
+        try publish(data, to: url)
+        guard let actual = try? readback(url), actual == data else {
+            throw BackupFileError.publicationUncertain(EIO)
+        }
+    }
+
     static func publish(_ data: Data, to url: URL, maxBytes: Int) throws {
         try publish(data, to: url, maxBytes: maxBytes, synchronizeDirectory: syncDirectory)
     }

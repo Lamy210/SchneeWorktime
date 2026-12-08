@@ -38,7 +38,7 @@ public struct WorktimeCalendarExport {
         try Self.requireNoPendingErasure(url)
         _ = try JournalV2Repository.revalidateReadOnly(url: url, now: now, matching: source)
         try Self.requireNoPendingErasure(url)
-        try BackupFile.publish(bytes, to: destination)
+        try BackupFile.publishVerified(bytes, to: destination)
     }
 
     private static func requireNoPendingErasure(_ url: URL) throws {

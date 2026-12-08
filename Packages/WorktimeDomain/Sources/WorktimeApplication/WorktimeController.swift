@@ -395,7 +395,7 @@ public extension WorktimeController {
               current.endedDays == displayed.endedDays, current.uncertainDays == displayed.uncertainDays,
               current.dailyShortfall == displayed.dailyShortfall, current.dailySurplus == displayed.dailySurplus
         else { throw WorktimeSummaryError.staleSummary }
-        try BackupFile.publish(WorktimeSummaryCSV.encode(displayed), to: url)
+        try BackupFile.publishVerified(WorktimeSummaryCSV.encode(displayed), to: url)
     }
 }
 
