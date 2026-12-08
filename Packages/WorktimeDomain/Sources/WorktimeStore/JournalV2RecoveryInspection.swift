@@ -17,9 +17,7 @@ extension JournalV2IsolatedRecovery {
         try requireNoPendingRecovery(in: root)
         try requireNoPendingRecovery(in: staging)
         let marker = staging.appendingPathComponent(markerName)
-        guard try BackupFile.load(marker, maxBytes: 1024) == markerBytes else {
-            throw RecoveryCandidateError.verificationFailed
-        }
+        let recordedMarker = try BackupFile.load(marker, maxBytes: 1024)
 
         let bytes = try BackupFile.load(input, maxBytes: JournalV2Backup.maxBytes)
         let decoded = try JournalV2Backup.decodeValidated(bytes, now: now)
@@ -27,12 +25,13 @@ extension JournalV2IsolatedRecovery {
         let identity = try DatabaseFileGuard.preservationIdentity(url)
         let actual = try JournalV2LiveStore.inspectReadOnly(url: url, now: now)
         guard actual.version.epoch != decoded.version.epoch, actual.version.revision == decoded.version.revision,
-              actual.rows == decoded.rows, actual.catalog == decoded.catalog, actual.checkpoint == nil
+              actual.rows == decoded.rows, actual.catalog == decoded.catalog, actual.checkpoint == nil,
+              recordedMarker == markerBytes(source: decoded.version, candidate: actual.version)
         else { throw RecoveryCandidateError.verificationFailed }
 
         // Detect changes during inspection. This cannot prevent a later change or hostile same-UID writes.
         guard try BackupFile.load(input, maxBytes: JournalV2Backup.maxBytes) == bytes,
-              try BackupFile.load(marker, maxBytes: 1024) == markerBytes,
+              try BackupFile.load(marker, maxBytes: 1024) == recordedMarker,
               try DatabaseFileGuard.preservationIdentity(url) == identity
         else { throw RecoveryCandidateError.verificationFailed }
         let fresh = try JournalV2LiveStore.inspectReadOnly(url: url, now: now)

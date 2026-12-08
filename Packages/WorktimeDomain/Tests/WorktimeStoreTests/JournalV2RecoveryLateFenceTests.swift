@@ -71,6 +71,29 @@ struct JournalV2RecoveryLateFenceTests {
         }
     }
 
+    @Test func `same event rows from a different source epoch do not match the marker`() throws {
+        try fixture { live, archive, output, _ in
+            let created = try JournalV2IsolatedRecovery.create(
+                archive: archive, liveDatabase: live, in: output, now: 110
+            )
+            let source = try BackupFile.load(archive)
+            let object = try JSONSerialization.jsonObject(with: source)
+            var fields = try #require(object as? [String: Any])
+            fields["sourceEpoch"] = UUID().uuidString
+            let alternate = archive.deletingLastPathComponent().appendingPathComponent("alternate.json")
+            try BackupFile.publish(JSONSerialization.data(withJSONObject: fields), to: alternate)
+            let original = try Data(contentsOf: live)
+            let candidate = try Data(contentsOf: created.databaseURL)
+            let directory = created.databaseURL.deletingLastPathComponent()
+            #expect(throws: RecoveryCandidateError.verificationFailed) {
+                try JournalV2IsolatedRecovery.reinspect(archive: alternate, liveDatabase: live, in: directory, now: 111)
+            }
+            #expect(try Data(contentsOf: live) == original)
+            #expect(try Data(contentsOf: created.databaseURL) == candidate)
+            #expect(try BackupFile.load(archive) == source)
+        }
+    }
+
     private func assertUnpublished(_ output: URL, started: JournalV2Session) throws {
         let folders = try FileManager.default.contentsOfDirectory(atPath: output.path)
         #expect(folders.count == 1)
