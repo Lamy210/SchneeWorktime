@@ -68,21 +68,7 @@
                     Button("履歴を読み込む") { load() }
                         .disabled(!model.schemaTwoReviewEnabled)
                     if let history, model.schemaTwoWorkSession?.isCurrent(history) == true {
-                        HStack {
-                            if let previous = history.previousOffset {
-                                Button("新しい履歴") { load(offset: previous, previous: history) }
-                            }
-                            Text("\(history.offset + history.rows.count) / \(history.totalEndedDays)")
-                            if let next = history.nextOffset {
-                                Button("古い履歴") { load(offset: next, previous: history) }
-                            }
-                        }
-                        if history.rows.isEmpty {
-                            Text("対象期間に退勤済み記録がありません。").font(.caption)
-                        }
-                        ForEach(history.rows) { row in
-                            WorktimeHistoryCard(row: row)
-                        }
+                        pageContent(history)
                     } else if history != nil {
                         Text("履歴が更新されました。最新履歴を読み込んでください。").font(.caption)
                     }
@@ -95,6 +81,26 @@
             .onAppear {
                 if history == nil, model.schemaTwoReviewEnabled {
                     load()
+                }
+            }
+        }
+
+        private func pageContent(_ history: WorktimeHistory) -> some View {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    if let previous = history.previousOffset {
+                        Button("新しい履歴") { load(offset: previous, previous: history) }
+                    }
+                    Text("\(history.offset + history.rows.count) / \(history.totalEndedDays)")
+                    if let next = history.nextOffset {
+                        Button("古い履歴") { load(offset: next, previous: history) }
+                    }
+                }
+                if history.rows.isEmpty {
+                    Text("対象期間に退勤済み記録がありません。").font(.caption)
+                }
+                ForEach(history.rows) { row in
+                    WorktimeHistoryCard(row: row)
                 }
             }
         }
