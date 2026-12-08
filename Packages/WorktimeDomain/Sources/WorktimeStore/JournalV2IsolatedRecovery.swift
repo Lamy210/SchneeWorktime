@@ -18,7 +18,16 @@ package struct JournalV2RecoveryCandidate {
 
 package enum JournalV2IsolatedRecovery {
     static let markerName = "CANDIDATE_VERIFIED.txt"
-    static let markerBytes = Data("Verified isolated candidate; NOT adopted; no portable checkpoint.\n".utf8)
+    /// Bind the inspection marker to both generations, not only equal event rows.
+    /// This is local consistency evidence, not a signature or adoption authorization.
+    static func markerBytes(source: StoreVersion, candidate: StoreVersion) -> Data {
+        let lines = [
+            "Verified isolated candidate v2; NOT adopted; no portable checkpoint.",
+            "source=\(source.epoch.uuidString):\(source.revision)",
+            "candidate=\(candidate.epoch.uuidString):\(candidate.revision)"
+        ]
+        return Data((lines.joined(separator: "\n") + "\n").utf8)
+    }
 
     /// Caller holds the live application owner lock and stops all writers.
     /// Both archive and destination must be outside the live root.
@@ -68,7 +77,8 @@ package enum JournalV2IsolatedRecovery {
               try !ManagedHistoryStartupFence.hasPending(in: root),
               try !ManagedHistoryRegistration.pending(in: root)
         else { throw RecoveryCandidateError.verificationFailed }
-        try BackupFile.publish(markerBytes, to: staging.appendingPathComponent(markerName))
+        let marker = markerBytes(source: decoded.version, candidate: actual.version)
+        try BackupFile.publish(marker, to: staging.appendingPathComponent(markerName))
         return JournalV2RecoveryCandidate(
             databaseURL: url, sourceVersion: decoded.version, candidateVersion: actual.version
         )
