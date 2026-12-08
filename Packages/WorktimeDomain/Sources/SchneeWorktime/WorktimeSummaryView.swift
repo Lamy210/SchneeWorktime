@@ -149,8 +149,7 @@
                     try current.writeSummaryCSV(value, to: destination, sample: sample)
                 } else if let current = model.controller, model.ready, model.schemaTwoWorkSession == nil {
                     try current.writeSummaryCSV(value, to: destination, sample: sample)
-                } else if let anchor = readOnlyAnchor, !model.ready, model.controller == nil,
-                          model.schemaTwoWorkSession == nil {
+                } else if let anchor = readOnlyAnchor, isCurrent(value) {
                     try anchor.writeSummaryCSV(value, from: model.databaseURL(), to: destination, now: sample.wall)
                 } else {
                     throw WorktimeSummaryError.staleSummary
