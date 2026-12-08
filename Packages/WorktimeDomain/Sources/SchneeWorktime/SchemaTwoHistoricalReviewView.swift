@@ -14,13 +14,20 @@
         @State private var notice: String?
         @State private var searchEnabled = false
         @State private var searchDate = Date()
+        @State private var searchUnit: WorktimeSummaryUnit = .day
 
         var body: some View {
             DisclosureGroup("過去の勤務記録を編集", isExpanded: $expanded) {
                 Text("終了済みの勤務記録の要確認時間・休憩・始業・終業を編集できます。最新勤務日は通常の勤務画面から操作します。")
                     .font(.caption)
-                Toggle("始業日で絞り込む", isOn: $searchEnabled)
+                Toggle("始業日の期間で絞り込む", isOn: $searchEnabled)
                 if searchEnabled {
+                    Picker("検索単位", selection: $searchUnit) {
+                        Text("日").tag(WorktimeSummaryUnit.day)
+                        Text("週").tag(WorktimeSummaryUnit.week)
+                        Text("月").tag(WorktimeSummaryUnit.month)
+                    }
+                    .pickerStyle(.segmented)
                     DatePicker("始業日", selection: $searchDate, in: ...Date(), displayedComponents: .date)
                 }
                 Button("履歴を更新") { reload() }
@@ -42,6 +49,7 @@
             }
             .disabled(!model.schemaTwoReviewEnabled)
             .onChange(of: searchEnabled) { _, _ in reload() }
+            .onChange(of: searchUnit) { _, _ in reload() }
             .onChange(of: searchDate) { _, _ in
                 if searchEnabled {
                     reload()
@@ -115,8 +123,8 @@
             do {
                 if searchEnabled {
                     let period = try WorktimeSummaryPeriod(
-                        containing: Int64(searchDate.timeIntervalSince1970),
-                        unit: .day, timeZoneID: TimeZone.current.identifier
+                        containing: Int64(searchDate.timeIntervalSince1970.rounded(.down)),
+                        unit: searchUnit, timeZoneID: TimeZone.current.identifier
                     )
                     history = try model.searchSchemaTwoHistory(period: period, offset: offset, previous: previous)
                 } else {

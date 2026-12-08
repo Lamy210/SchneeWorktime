@@ -9,6 +9,7 @@
         @State private var history: WorktimeHistory?
         @State private var filterByDate = false
         @State private var selectedDate = Date()
+        @State private var searchUnit: WorktimeSummaryUnit = .day
         @State private var notice: String?
 
         var body: some View {
@@ -51,9 +52,16 @@
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("勤務履歴").font(.title2)
-                    Toggle("始業日で絞り込む", isOn: $filterByDate)
+                    Toggle("始業日の期間で絞り込む", isOn: $filterByDate)
                         .onChange(of: filterByDate) { _, _ in load() }
                     if filterByDate {
+                        Picker("検索単位", selection: $searchUnit) {
+                            Text("日").tag(WorktimeSummaryUnit.day)
+                            Text("週").tag(WorktimeSummaryUnit.week)
+                            Text("月").tag(WorktimeSummaryUnit.month)
+                        }
+                        .pickerStyle(.segmented)
+                        .onChange(of: searchUnit) { _, _ in load() }
                         DatePicker("対象日", selection: $selectedDate, in: ...Date(), displayedComponents: .date)
                             .onChange(of: selectedDate) { _, _ in load() }
                     }
@@ -97,7 +105,7 @@
                 if filterByDate {
                     let period = try WorktimeSummaryPeriod(
                         containing: Int64(selectedDate.timeIntervalSince1970.rounded(.down)),
-                        unit: .day, timeZoneID: TimeZone.current.identifier
+                        unit: searchUnit, timeZoneID: TimeZone.current.identifier
                     )
                     history = try model.searchSchemaTwoHistory(period: period, offset: offset, previous: previous)
                 } else {

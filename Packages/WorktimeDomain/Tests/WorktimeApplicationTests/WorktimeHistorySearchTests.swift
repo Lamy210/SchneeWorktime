@@ -40,6 +40,15 @@ struct WorktimeHistorySearchTests {
         #expect(throws: WorktimeHistoryError.stalePage) {
             try controller.searchHistory(period: period, now: now, previous: ordinary)
         }
+        let month = try WorktimeSummaryPeriod(containing: 100, unit: .month, timeZoneID: "UTC")
+        let monthPage = try controller.searchHistory(period: month, now: now)
+        #expect(monthPage.totalEndedDays == 31)
+        #expect(monthPage.nextOffset == 30)
+        let oldest = try controller.searchHistory(period: month, now: now, offset: 30, previous: monthPage)
+        #expect(oldest.rows.map(\.id) == [id])
+        #expect(throws: WorktimeHistoryError.stalePage) {
+            try controller.searchHistory(period: month, now: now, previous: found)
+        }
         let initial = try JournalV2ReadOnlyInspection(url: url, now: now)
         let filtered = try JournalV2ReadOnlyInspection(url: url, now: now, period: period)
         #expect(filtered.history.rows.map(\.id) == [id])

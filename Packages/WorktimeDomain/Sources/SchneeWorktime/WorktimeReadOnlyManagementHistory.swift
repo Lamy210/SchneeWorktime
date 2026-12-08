@@ -9,6 +9,7 @@
         @State private var invalidated = false
         @State private var filterByDate = false
         @State private var selectedDate = Date()
+        @State private var searchUnit: WorktimeSummaryUnit = .day
         @State private var notice: String?
 
         private var displayed: JournalV2ReadOnlyInspection? {
@@ -24,9 +25,16 @@
                 VStack(alignment: .leading, spacing: 8) {
                     Label("勤務履歴（読み取り専用）", systemImage: "lock.shield").font(.title2)
                     Text("勤務記録モードを開始せずに閲覧できます。観測・打刻・訂正は実行しません。").font(.caption)
-                    Toggle("始業日で絞り込む", isOn: $filterByDate)
+                    Toggle("始業日の期間で絞り込む", isOn: $filterByDate)
                         .onChange(of: filterByDate) { _, _ in refresh() }
                     if filterByDate {
+                        Picker("検索単位", selection: $searchUnit) {
+                            Text("日").tag(WorktimeSummaryUnit.day)
+                            Text("週").tag(WorktimeSummaryUnit.week)
+                            Text("月").tag(WorktimeSummaryUnit.month)
+                        }
+                        .pickerStyle(.segmented)
+                        .onChange(of: searchUnit) { _, _ in refresh() }
                         DatePicker("対象日", selection: $selectedDate, in: ...Date(), displayedComponents: .date)
                             .onChange(of: selectedDate) { _, _ in refresh() }
                     }
@@ -69,7 +77,7 @@
             guard filterByDate else { return nil }
             return try WorktimeSummaryPeriod(
                 containing: Int64(selectedDate.timeIntervalSince1970.rounded(.down)),
-                unit: .day, timeZoneID: TimeZone.current.identifier
+                unit: searchUnit, timeZoneID: TimeZone.current.identifier
             )
         }
 
