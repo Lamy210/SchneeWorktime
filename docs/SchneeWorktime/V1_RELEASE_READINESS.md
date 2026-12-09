@@ -2,6 +2,15 @@
 
 ## 判定: NO-GO（検証未完了）
 
+## 2026-12-09 再監査（#218 統合時点）
+
+- 対象main: `1d62ee78d7c74a639a8da9a3fad3281555d11ec9`。以下は対象SHAの観測結果であり、後続コミットに引き継がれる合格判定ではない。
+- [Tests](https://github.com/Lamy210/SchneeWorktime/actions/runs/48205012549)、[Swift Quality](https://github.com/Lamy210/SchneeWorktime/actions/runs/48205012527)、[Quality](https://github.com/Lamy210/SchneeWorktime/actions/runs/48205012504)、[Secure File Identity](https://github.com/Lamy210/SchneeWorktime/actions/runs/48205012473)、[Release Isolation TDD](https://github.com/Lamy210/SchneeWorktime/actions/runs/48205012547) は成功。TestsのWorktime DomainとmacOSアプリ組み立て、QualityのOpenSpec strict validationと証跡台帳inventoryの個別ステップも成功。任意のE2E/Visual等のrunnerにはskipがあり、実機受入を意味しない。
+- [RC生成・登録run](https://github.com/Lamy210/SchneeWorktime/actions/runs/48205012623) の両jobが成功。Draft `v1.0.0-rc.42.1` は上記SHAと一致し、ZIP・candidate.json・SHA256SUMSを登録済み。独立ダウンロード照合、インストール、実機動作は未確認。
+- #208/#215で隔離復旧の競合と世代照合、#213で消去中断・差替えと連続gap容量境界、#218で集計CSV/ICSの保存後検証を追加。個別回帰は安全なライブ復旧採用・実OS強制終了/ENOSPC・全消去受入を代替しない。
+- #219/#220の追加レビュー修正は別PRで管理し、統合後に新しいSHAでCIとRCを再確認する。
+- 判定はNO-GOを維持。P0 148件の合格証跡・横断8ゲートの正式登録、実機QA、障害受入、性能測定、独立公開承認は別途必要。CIの成功のみで台帳をpassedへ変更しない。
+
 ## 2026-12-07 RC再監査
 
 - 確認時点のmain: `a0cc0785a974edd17b7a0fd4cbc539aa87a590a4`（#199統合）。
