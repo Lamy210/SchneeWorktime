@@ -54,6 +54,9 @@
             guard let archive = BackupInspectionPanel.choose(initialDirectory: nil),
                   let directory = chooseExistingCandidateDirectory()
             else { return }
+            guard sessionLock != nil, !ready, controller == nil, schemaTwoWorkSession == nil,
+                  schemaTwoInspection == nil, !schemaTwoWorkBusy, !maintenanceInProgress
+            else { return }
             do {
                 let source = try databaseURL()
                 let now = try Self.sample().wall

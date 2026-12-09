@@ -75,7 +75,9 @@ package enum JournalV2IsolatedRecovery {
               actual.rows == decoded.rows, actual.catalog == decoded.catalog, actual.checkpoint == nil,
               try BackupFile.load(input, maxBytes: JournalV2Backup.maxBytes) == bytes,
               try !ManagedHistoryStartupFence.hasPending(in: root),
-              try !ManagedHistoryRegistration.pending(in: root)
+              try !ManagedHistoryRegistration.pending(in: root),
+              try !ManagedHistoryStartupFence.hasPending(in: staging),
+              try !ManagedHistoryRegistration.pending(in: staging)
         else { throw RecoveryCandidateError.verificationFailed }
         let marker = markerBytes(source: decoded.version, candidate: actual.version)
         try BackupFile.publish(marker, to: staging.appendingPathComponent(markerName))
