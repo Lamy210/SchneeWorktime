@@ -160,6 +160,7 @@
                 }
                 notice = "保存しました：\(name)"
             } catch {
+                model.invalidateUnverifiedSchemaTwoInspection()
                 notice = "保存を確認できません。保存先を確認し、自動再試行しないでください。"
             }
         }
@@ -211,9 +212,14 @@
                 }
                 let now = try DesktopModel.sample().wall
                 guard now >= sample.wall else { throw WorktimeSummaryError.staleSummary }
-                let value = try anchor.summary(from: model.databaseURL(), period: period, now: now)
-                readOnlyAnchor = anchor
-                return value
+                do {
+                    let value = try anchor.summary(from: model.databaseURL(), period: period, now: now)
+                    readOnlyAnchor = anchor
+                    return value
+                } catch {
+                    model.invalidateUnverifiedSchemaTwoInspection()
+                    throw error
+                }
             }
             guard readOnlyAnchor == nil else { throw WorktimeSummaryError.staleSummary }
             if let current = model.schemaTwoWorkSession, !model.ready, model.controller == nil {

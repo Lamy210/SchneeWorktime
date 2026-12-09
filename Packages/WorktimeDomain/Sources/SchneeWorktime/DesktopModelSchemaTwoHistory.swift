@@ -32,6 +32,17 @@
             }
         }
 
+        /// A failed export can be a destination error rather than a stale source.
+        /// Recheck the shared read-only source before retaining its display.
+        func invalidateUnverifiedSchemaTwoInspection() {
+            guard let inspection = schemaTwoInspection, schemaTwoWorkSession == nil else { return }
+            do {
+                try inspection.validateCurrent(url: databaseURL(), now: Self.sample().wall)
+            } catch {
+                schemaTwoInspection = nil
+            }
+        }
+
         /// Every page performs a strict SQLite read-only Journal replay.
         /// An external checkpoint-only change also invalidates the displayed page.
         func schemaTwoHistoryPage(

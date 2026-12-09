@@ -130,6 +130,9 @@ struct JournalV2ReadOnlyBackupTests {
             #expect(throws: JournalV2ReadOnlyActivationError.staleSnapshot) {
                 try snapshot.openWorkSession(url: url, sample: sample)
             }
+            #expect(throws: JournalV2ReadOnlyActivationError.staleSnapshot) {
+                try JournalV2WorktimeController(url: url, sample: sample)
+            }
             #expect(!FileManager.default.fileExists(atPath: destination.path))
             #expect(try Data(contentsOf: url) == original)
             #expect(try BackupFile.load(marker) == bytes)
