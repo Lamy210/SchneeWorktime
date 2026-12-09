@@ -50,8 +50,12 @@
                 if let notice {
                     Text(notice).font(.caption)
                 }
-                if let summary {
+                if let summary, readOnlyAnchor == nil || isCurrent(summary) {
                     result(summary)
+                } else if summary != nil {
+                    Text("保存データを再確認してから集計を読み込んでください。")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
                 }
             }
             .disabled(!available)
