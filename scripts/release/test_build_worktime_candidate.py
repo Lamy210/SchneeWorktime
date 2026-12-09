@@ -123,6 +123,27 @@ class WorktimeCandidateVerificationTests(unittest.TestCase):
                 with zipfile.ZipFile(self.archive, "w") as archive:
                     for path in (plist, binary):
                         archive.write(path, f"{bundle.name}/{path.relative_to(bundle).as_posix()}")
+                for alias in ("schneeworktime.app/Contents/Info.plist", "SchneeWorktime.app"):
+                    with self.subTest(alias=alias):
+                        with zipfile.ZipFile(self.archive, "w") as archive:
+                            for path in (plist, binary):
+                                archive.write(path, f"{bundle.name}/{path.relative_to(bundle).as_posix()}")
+                            archive.writestr(alias, b"unexpected")
+                        with self.assertRaisesRegex(ValueError, "Unexpected archived bundle root"):
+                            verify_extracted_bundle(self.root, bundle, self.metadata)
+                        run.assert_not_called()
+                with zipfile.ZipFile(self.archive, "w") as archive:
+                    for path in (plist, binary):
+                        archive.write(path, f"{bundle.name}/{path.relative_to(bundle).as_posix()}")
+                    archive.writestr(f"{bundle.name}/Contents/", b"")
+                    with self.assertWarns(UserWarning):
+                        archive.writestr(f"{bundle.name}/Contents/", b"")
+                with self.assertRaisesRegex(ValueError, "Duplicate archived bundle directory"):
+                    verify_extracted_bundle(self.root, bundle, self.metadata)
+                run.assert_not_called()
+                with zipfile.ZipFile(self.archive, "w") as archive:
+                    for path in (plist, binary):
+                        archive.write(path, f"{bundle.name}/{path.relative_to(bundle).as_posix()}")
                 binary.write_bytes(b"tampered executable!")
                 with self.assertRaisesRegex(ValueError, "bundle"):
                     verify_extracted_bundle(self.root, bundle, self.metadata)

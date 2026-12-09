@@ -133,8 +133,13 @@ def verify_extracted_bundle(directory: Path, bundle: Path, manifest: dict) -> No
     with zipfile.ZipFile(directory / manifest["archive"]) as archive:
         prefix = f"{bundle.name}/"
         members = {}
+        directories = set()
         for member in archive.infolist():
             if not member.filename.startswith(prefix):
+                # Reject an ambiguous root on case-insensitive macOS volumes.
+                root = member.filename.split("/", 1)[0]
+                if root.casefold() == bundle.name.casefold():
+                    raise ValueError("Unexpected archived bundle root")
                 continue
             name = member.filename[len(prefix):]
             mode = stat.S_IFMT(member.external_attr >> 16)
@@ -143,6 +148,9 @@ def verify_extracted_bundle(directory: Path, bundle: Path, manifest: dict) -> No
                     raise ValueError("Unexpected archived bundle directory")
                 if mode not in (0, stat.S_IFDIR):
                     raise ValueError("Unexpected archived bundle directory type")
+                if name in directories:
+                    raise ValueError("Duplicate archived bundle directory")
+                directories.add(name)
                 continue
             if name in members or name not in files or mode not in (0, stat.S_IFREG):
                 raise ValueError("Unexpected archived bundle member")
