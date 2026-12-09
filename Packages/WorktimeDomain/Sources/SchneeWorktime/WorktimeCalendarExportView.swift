@@ -50,7 +50,9 @@
             .onChange(of: unit) { _, _ in clear() }
             .onChange(of: date) { _, _ in clear() }
             .onChange(of: sourceAvailable) { _, enabled in
-                if !enabled { preview = nil }
+                if !enabled {
+                    preview = nil
+                }
             }
         }
 
