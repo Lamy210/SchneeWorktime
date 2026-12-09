@@ -4,6 +4,7 @@ import hashlib
 import json
 import plistlib
 import re
+import stat
 import subprocess
 import sys
 import zipfile
@@ -12,6 +13,7 @@ from pathlib import Path
 from build_worktime_bundle import APP_NAME, BUNDLE_ID, VERSION_PATTERN
 
 MAX_METADATA = 16 * 1024
+MAX_ARCHIVE = 128 * 1024 * 1024
 
 
 def unique_object(pairs):
@@ -68,7 +70,7 @@ def verify(directory: Path, version: str, source_sha: str, expected_sha256: str 
     if read_small(directory / "SHA256SUMS") != expected_sums:
         raise ValueError("Candidate checksum file mismatch")
     archive = directory / name
-    if archive.is_symlink() or not archive.is_file() or archive.stat().st_size == 0:
+    if archive.is_symlink() or not archive.is_file() or not 0 < archive.stat().st_size <= MAX_ARCHIVE:
         raise ValueError("Expected nonempty regular archive")
     with archive.open("rb") as source:
         actual = hashlib.file_digest(source, "sha256").hexdigest()
@@ -79,20 +81,42 @@ def verify(directory: Path, version: str, source_sha: str, expected_sha256: str 
     return manifest
 
 
+def bundle_files(bundle: Path) -> dict:
+    """Current distribution deliberately has no extensions, frameworks or additional executables."""
+    required = {"Contents/Info.plist", f"Contents/MacOS/{APP_NAME}"}
+    optional = {"Contents/_CodeSignature/CodeResources"}
+    allowed_dirs = {"Contents", "Contents/MacOS", "Contents/_CodeSignature"}
+    files = {}
+    # Walk only the small, known layout. Never traverse links or unexpected directories.
+    pending = [bundle]
+    while pending:
+        parent = pending.pop()
+        for path in parent.iterdir():
+            name = path.relative_to(bundle).as_posix()
+            if path.is_symlink():
+                raise ValueError("Unexpected bundle symlink")
+            if path.is_dir() and name in allowed_dirs:
+                pending.append(path)
+            elif path.is_file() and name in required | optional:
+                if not 0 < path.stat().st_size <= MAX_ARCHIVE:
+                    raise ValueError("Unexpected bundle file size")
+                files[name] = path
+            else:
+                raise ValueError("Unexpected bundle member")
+    if not required <= files.keys():
+        raise ValueError("Missing required bundle file")
+    return files
+
+
 def verify_extracted_bundle(directory: Path, bundle: Path, manifest: dict) -> None:
     """Validate an already extracted bundle without launching or modifying it."""
     if sys.platform != "darwin":
         raise ValueError("Extracted bundle verification requires macOS")
     if bundle.name != f"{APP_NAME}.app" or bundle.is_symlink() or not bundle.is_dir():
         raise ValueError("Expected a regular SchneeWorktime.app directory")
-    contents = bundle / "Contents"
-    macos = contents / "MacOS"
-    if any(path.is_symlink() or not path.is_dir() for path in (contents, macos)):
-        raise ValueError("Unexpected bundle directory or symlink")
-    plist = contents / "Info.plist"
-    binary = macos / APP_NAME
-    if any(path.is_symlink() or not path.is_file() for path in (plist, binary)):
-        raise ValueError("Expected regular bundle metadata and executable")
+    files = bundle_files(bundle)
+    plist = files["Contents/Info.plist"]
+    binary = files[f"Contents/MacOS/{APP_NAME}"]
     metadata = plistlib.loads(read_small(plist))
     expected = {
         "CFBundleIdentifier": BUNDLE_ID,
@@ -104,14 +128,32 @@ def verify_extracted_bundle(directory: Path, bundle: Path, manifest: dict) -> No
     }
     if not isinstance(metadata, dict) or any(metadata.get(k) != v for k, v in expected.items()):
         raise ValueError("Extracted bundle metadata mismatch")
-    # Compare exact bytes against the verified ZIP, not just its plist version.
+    # Compare all regular files in the current bundle, including the resource seal if present.
+    # ditto may add AppleDouble metadata outside the bundle; this is not a general ZIP extractor.
     with zipfile.ZipFile(directory / manifest["archive"]) as archive:
-        for path in (plist, binary):
-            name = f"{bundle.name}/{path.relative_to(bundle).as_posix()}"
-            members = [member for member in archive.infolist() if member.filename == name]
-            if len(members) != 1 or members[0].file_size != path.stat().st_size:
+        prefix = f"{bundle.name}/"
+        members = {}
+        for member in archive.infolist():
+            if not member.filename.startswith(prefix):
+                continue
+            name = member.filename[len(prefix):]
+            mode = stat.S_IFMT(member.external_attr >> 16)
+            if member.is_dir():
+                if name not in ("", "Contents/", "Contents/MacOS/", "Contents/_CodeSignature/"):
+                    raise ValueError("Unexpected archived bundle directory")
+                if mode not in (0, stat.S_IFDIR):
+                    raise ValueError("Unexpected archived bundle directory type")
+                continue
+            if name in members or name not in files or mode not in (0, stat.S_IFREG):
+                raise ValueError("Unexpected archived bundle member")
+            members[name] = member
+        if members.keys() != files.keys():
+            raise ValueError("Archived and extracted bundle file sets differ")
+        for name, path in files.items():
+            member = members[name]
+            if member.file_size != path.stat().st_size:
                 raise ValueError("Extracted bundle member mismatch")
-            with archive.open(members[0]) as archived, path.open("rb") as local:
+            with archive.open(member) as archived, path.open("rb") as local:
                 if hashlib.file_digest(archived, "sha256").digest() != hashlib.file_digest(local, "sha256").digest():
                     raise ValueError("Extracted bundle bytes differ from candidate")
     arch = subprocess.check_output(["/usr/bin/lipo", "-archs", str(binary.resolve())], text=True).strip()

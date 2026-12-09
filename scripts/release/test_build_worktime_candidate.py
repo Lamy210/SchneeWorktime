@@ -109,6 +109,20 @@ class WorktimeCandidateVerificationTests(unittest.TestCase):
                 verify_extracted_bundle(self.root, bundle, self.metadata)
                 self.assertEqual(run.call_count, 2)
                 run.reset_mock()
+                unexpected = bundle / "Contents/PlugIns"
+                unexpected.mkdir()
+                with self.assertRaisesRegex(ValueError, "Unexpected bundle member"):
+                    verify_extracted_bundle(self.root, bundle, self.metadata)
+                run.assert_not_called()
+                unexpected.rmdir()
+                with zipfile.ZipFile(self.archive, "a") as archive:
+                    archive.writestr("SchneeWorktime.app/Contents/PlugIns/PoC.appex", b"unexpected")
+                with self.assertRaisesRegex(ValueError, "Unexpected archived bundle member"):
+                    verify_extracted_bundle(self.root, bundle, self.metadata)
+                run.assert_not_called()
+                with zipfile.ZipFile(self.archive, "w") as archive:
+                    for path in (plist, binary):
+                        archive.write(path, f"{bundle.name}/{path.relative_to(bundle).as_posix()}")
                 binary.write_bytes(b"tampered executable!")
                 with self.assertRaisesRegex(ValueError, "bundle"):
                     verify_extracted_bundle(self.root, bundle, self.metadata)
@@ -161,6 +175,12 @@ class WorktimeCandidateVerificationTests(unittest.TestCase):
             self.archive.symlink_to(target)
             with self.assertRaises(ValueError):
                 self.verify()
+
+    def test_archive_size_bound(self):
+        with self.archive.open("wb") as output:
+            output.truncate(128 * 1024 * 1024 + 1)
+        with self.assertRaises(ValueError):
+            self.verify()
 
     def test_oversized_metadata(self):
         self.manifest.write_bytes(b" " * (16 * 1024 + 1))

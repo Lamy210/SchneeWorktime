@@ -45,7 +45,8 @@ python3 scripts/release/verify_worktime_candidate.py \
 
 照合後に隔離した新規フォルダへ展開し、同じコマンドに
 `--bundle <extracted-directory>/SchneeWorktime.app` を追加する。
-plistの識別情報、ZIP内の実行ファイルとplistの実バイト、architecture、ad-hoc署名を検証する。
+plistの識別情報、ZIP内の全バンドル通常ファイルと展開後の実バイト、architecture、ad-hoc署名を検証する。
+現行配布はInfo.plist・単一実行ファイル・任意のCodeResourcesのみを許可する。未知のファイル/ディレクトリ/リンク、PlugIns（Widget等）、Frameworksを拒否する。RC生成時にも同じ検証を実行する。AppleDouble等のバンドル外メタデータを含む一般ZIPの安全な展開を保証するものではない。
 このモードはmacOS専用で、自動展開・起動・インストール・DB操作・公開はしない。
 署名の検証は発行者認証やApple公証を意味しない。通知、保存、復旧、実機受入は別途記録する。
 
