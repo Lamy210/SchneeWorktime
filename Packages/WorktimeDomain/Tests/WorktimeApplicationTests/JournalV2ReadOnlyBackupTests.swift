@@ -95,6 +95,37 @@ struct JournalV2ReadOnlyBackupTests {
         }
     }
 
+    @Test(arguments: [
+        ManagedHistoryErasureIntentFile.filename, ManagedHistoryErasureProgressFile.filename,
+        ManagedHistoryErasureCompletion.filename
+    ])
+    func `late erasure marker fences read only history backup and activation`(filename: String) throws {
+        try fixture { url, destination in
+            _ = try working(at: url)
+            let snapshot = try JournalV2ReadOnlyInspection(url: url, now: 101)
+            let original = try Data(contentsOf: url)
+            let marker = url.deletingLastPathComponent().appendingPathComponent(filename)
+            let bytes = Data("pending".utf8)
+            try BackupFile.publish(bytes, to: marker)
+            #expect(throws: JournalV2ReadOnlyActivationError.staleSnapshot) {
+                try JournalV2ReadOnlyInspection(url: url, now: 102, previous: snapshot)
+            }
+            #expect(throws: JournalV2ReadOnlyActivationError.staleSnapshot) {
+                try snapshot.validateCurrent(url: url, now: 102)
+            }
+            #expect(throws: ManagedHistoryPersistenceError.pendingIntent) {
+                try snapshot.writeBackup(from: url, to: destination, now: 102)
+            }
+            let sample = try ClockSample(wall: 102, uptime: 102)
+            #expect(throws: JournalV2ReadOnlyActivationError.staleSnapshot) {
+                try snapshot.openWorkSession(url: url, sample: sample)
+            }
+            #expect(!FileManager.default.fileExists(atPath: destination.path))
+            #expect(try Data(contentsOf: url) == original)
+            #expect(try BackupFile.load(marker) == bytes)
+        }
+    }
+
     @Test func `existing backup is never replaced by a second publication`() throws {
         try fixture { url, destination in
             _ = try working(at: url)
