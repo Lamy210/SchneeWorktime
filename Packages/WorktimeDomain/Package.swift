@@ -20,6 +20,8 @@ let package = Package(
             name: "WorktimeApplicationTests",
             dependencies: ["WorktimeApplication", "WorktimeStore", "WorktimeDomain", "CSQLite"]
         ),
+        .target(name: "WorktimeSystemIntegrationPoC"),
+        .testTarget(name: "WorktimeSystemIntegrationPoCTests", dependencies: ["WorktimeSystemIntegrationPoC"]),
         .executableTarget(name: "SchneeWorktime", dependencies: ["WorktimeApplication", "WorktimeDomain"])
     ]
 )

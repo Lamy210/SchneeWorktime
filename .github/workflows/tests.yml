@@ -35,6 +35,7 @@ jobs:
           swift --version
           swift test --package-path Packages/WorktimeDomain
           swift build --package-path Packages/WorktimeDomain --product SchneeWorktime
+          swift build --package-path Packages/WorktimeDomain --target WorktimeSystemIntegrationPoC
 
       - name: Test and assemble local Worktime app bundle
         shell: bash
