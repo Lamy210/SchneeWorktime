@@ -49,6 +49,43 @@ struct BackupFileTests {
         }
     }
 
+    @Test func `verified export round trips without overwriting an existing file`() throws {
+        try withDirectory { root in
+            let url = root.appendingPathComponent("report.csv")
+            let bytes = Data("record_type,seconds\r\nsummary,60\r\n".utf8)
+            try BackupFile.publishVerified(bytes, to: url)
+            #expect(try BackupFile.load(url) == bytes)
+            #expect(throws: BackupFileError.self) {
+                try BackupFile.publishVerified(Data([9]), to: url)
+            }
+            #expect(try BackupFile.load(url) == bytes)
+        }
+    }
+
+    @Test(arguments: [true, false])
+    func `unverified readback leaves published report for inspection`(readFails: Bool) throws {
+        try withDirectory { root in
+            let url = root.appendingPathComponent("report.ics")
+            let bytes = Data("BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n".utf8)
+            do {
+                try BackupFile.publishVerified(bytes, to: url) { _ in
+                    if readFails {
+                        throw BackupFileError.unsafeFile
+                    }
+                    return Data([0])
+                }
+                Issue.record("Expected uncertain publication")
+            } catch let error as BackupFileError {
+                guard case .publicationUncertain = error else {
+                    Issue.record("Expected uncertain publication, got \(error)")
+                    return
+                }
+            }
+            #expect(try BackupFile.load(url) == bytes)
+            #expect(try FileManager.default.contentsOfDirectory(atPath: root.path) == ["report.ics"])
+        }
+    }
+
     @Test func `existing destination remains untouched and temporary file is removed`() throws {
         try withDirectory { root in
             let url = root.appendingPathComponent("backup.json")
