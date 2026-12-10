@@ -71,6 +71,35 @@ struct JournalV2RecoveryLateFenceTests {
         }
     }
 
+    @Test(arguments: [
+        ManagedHistoryRegistration.filename, ManagedHistoryErasureIntentFile.filename,
+        ManagedHistoryErasureProgressFile.filename, ManagedHistoryErasureCompletion.filename
+    ])
+    func `late management marker inside candidate prevents verification`(filename: String) throws {
+        try fixture { live, archive, output, started in
+            let original = try Data(contentsOf: live)
+            let source = try BackupFile.load(archive)
+            let bytes = Data("pending candidate operation".utf8)
+            #expect(throws: RecoveryCandidateError.verificationFailed) {
+                try JournalV2IsolatedRecovery.create(
+                    archive: archive, liveDatabase: live, in: output, now: 110
+                ) {
+                    let folders = try FileManager.default.contentsOfDirectory(atPath: output.path)
+                    let name = try #require(folders.first)
+                    let marker = output.appendingPathComponent(name).appendingPathComponent(filename)
+                    try BackupFile.publish(bytes, to: marker)
+                }
+            }
+            try assertUnpublished(output, started: started)
+            let folders = try FileManager.default.contentsOfDirectory(atPath: output.path)
+            let name = try #require(folders.first)
+            let marker = output.appendingPathComponent(name).appendingPathComponent(filename)
+            #expect(try BackupFile.load(marker) == bytes)
+            #expect(try Data(contentsOf: live) == original)
+            #expect(try BackupFile.load(archive) == source)
+        }
+    }
+
     @Test func `same event rows from a different source epoch do not match the marker`() throws {
         try fixture { live, archive, output, _ in
             let created = try JournalV2IsolatedRecovery.create(
