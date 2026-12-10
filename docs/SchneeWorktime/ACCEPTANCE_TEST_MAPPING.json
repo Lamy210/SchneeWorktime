@@ -1,10 +1,34 @@
 {
   "schema_version": 1,
   "p0": {
-    "AC-01": [],
-    "AC-02": [],
-    "AC-03": [],
-    "AC-04": [],
+    "AC-01": [
+      {
+        "suite": "WorktimeTests",
+        "test": "attainment and crossing"
+      },
+      {
+        "suite": "WorktimeControllerTests",
+        "test": "normal observations keep verified work and forecast distinct"
+      }
+    ],
+    "AC-02": [
+      {
+        "suite": "WorktimeTests",
+        "test": "attainment and crossing"
+      }
+    ],
+    "AC-03": [
+      {
+        "suite": "WorktimeTests",
+        "test": "attainment and crossing"
+      }
+    ],
+    "AC-04": [
+      {
+        "suite": "WorktimeTests",
+        "test": "attainment and crossing"
+      }
+    ],
     "AC-05": [
       {
         "suite": "DailyForecastTests",
@@ -21,19 +45,62 @@
         "test": "confirmed attainment retires target countdown despite remaining rest"
       }
     ],
-    "AC-07": [],
-    "AC-08": [],
+    "AC-07": [
+      {
+        "suite": "DailyForecastTests",
+        "test": "distinct targets include future rest only in departure"
+      }
+    ],
+    "AC-08": [
+      {
+        "suite": "WorktimeTests",
+        "test": "attainment and crossing"
+      }
+    ],
     "AC-09": [
       {
         "suite": "DailyForecastTests",
         "test": "break and ended states suppress future predictions"
       }
     ],
-    "AC-10": [],
-    "AC-11": [],
-    "AC-12": [],
-    "AC-13": [],
-    "AC-14": [],
+    "AC-10": [
+      {
+        "suite": "JournalV2WorktimeCorrectionTests",
+        "test": "rest start and end correction commits maintain durable audit sequence"
+      },
+      {
+        "suite": "JournalV2ReminderIntegrationTests",
+        "test": "schema two reminders follow committed clock in break resume and clock out"
+      }
+    ],
+    "AC-11": [
+      {
+        "suite": "DepartureScenarioTests",
+        "test": "working preview separates future rest from actual record"
+      }
+    ],
+    "AC-12": [
+      {
+        "suite": "WorkdayReferenceTests",
+        "test": "reference difference uses actual end after clock out and is independent from goal"
+      }
+    ],
+    "AC-13": [
+      {
+        "suite": "WorkdayReferenceTests",
+        "test": "reference difference uses actual end after clock out and is independent from goal"
+      }
+    ],
+    "AC-14": [
+      {
+        "suite": "ReferenceTimeTests",
+        "test": "next day must be explicit"
+      },
+      {
+        "suite": "IndependentReminderTests",
+        "test": "disabled and before start references never schedule independent alerts"
+      }
+    ],
     "AC-15": [
       {
         "suite": "WorkdayTests",
@@ -46,21 +113,40 @@
         "test": "stale and duplicate actions leave state unchanged"
       }
     ],
-    "AC-17": [],
+    "AC-17": [
+      {
+        "suite": "ConcurrentCatalogWriterTests",
+        "test": "competing clock ins preserve exactly one active workday"
+      }
+    ],
     "AC-18": [
       {
         "suite": "WorkdayTests",
         "test": "cross midnight resume keeps identity and excludes gap"
       }
     ],
-    "AC-19": [],
+    "AC-19": [
+      {
+        "suite": "WorktimeTests",
+        "test": "reject overlap and future"
+      },
+      {
+        "suite": "CorrectionTransactionTests",
+        "test": "failed clock out correction preserves original history and audit then retries once"
+      }
+    ],
     "AC-20": [
       {
         "suite": "WorkdayTests",
         "test": "stale and duplicate actions leave state unchanged"
       }
     ],
-    "AC-21": [],
+    "AC-21": [
+      {
+        "suite": "CorrectionTransactionTests",
+        "test": "failed observation review leaves exact journal and checkpoint then retries once"
+      }
+    ],
     "AC-22": [
       {
         "suite": "ReminderSyncTests",
@@ -113,14 +199,24 @@
         "test": "clock regression refuses writes and leaves stored checkpoint intact"
       }
     ],
-    "AC-30": [],
+    "AC-30": [
+      {
+        "suite": "WorktimeTests",
+        "test": "attainment and crossing"
+      }
+    ],
     "AC-31": [
       {
         "suite": "JournalV2IsolatedRecoveryTests",
         "test": "isolated candidate preserves corrupt original with fresh epoch and no checkpoint"
       }
     ],
-    "AC-32": [],
+    "AC-32": [
+      {
+        "suite": "BreakRecordAdvisoryTests",
+        "test": "short recorded rest does not revoke recorded goal attainment"
+      }
+    ],
     "AC-41": [
       {
         "suite": "WorkdayTests",
@@ -173,16 +269,40 @@
         "test": "work break and clock out freeze recorded time"
       }
     ],
-    "AC-49": [],
-    "AC-50": [],
-    "AC-51": [],
+    "AC-49": [
+      {
+        "suite": "WorkdayTests",
+        "test": "cross midnight resume keeps identity and excludes gap"
+      }
+    ],
+    "AC-50": [
+      {
+        "suite": "ReminderDeliveryTests",
+        "test": "notification copy contains no actual attendance or precise times"
+      }
+    ],
+    "AC-51": [
+      {
+        "suite": "WorktimeTests",
+        "test": "possible not confirmed"
+      },
+      {
+        "suite": "WorktimeTests",
+        "test": "exact before later uncertainty"
+      }
+    ],
     "AC-52": [
       {
         "suite": "ReminderSyncTests",
         "test": "replacement waits for cancellation to become observable"
       }
     ],
-    "AC-53": [],
+    "AC-53": [
+      {
+        "suite": "JournalV2ReminderIntegrationTests",
+        "test": "schema two reminders follow committed clock in break resume and clock out"
+      }
+    ],
     "AC-57": [
       {
         "suite": "JournalV2WorktimeControllerTests",
@@ -219,7 +339,16 @@
         "test": "uncertainty prevents exact future prediction"
       }
     ],
-    "AC-63": [],
+    "AC-63": [
+      {
+        "suite": "WorktimeTests",
+        "test": "possible not confirmed"
+      },
+      {
+        "suite": "WorktimeTests",
+        "test": "exact before later uncertainty"
+      }
+    ],
     "AC-64": [
       {
         "suite": "JournalV2ConfirmedReviewTests",
@@ -238,18 +367,56 @@
         "test": "uncertainty prevents exact future prediction"
       }
     ],
-    "AC-67": [],
-    "AC-68": [],
-    "AC-69": [],
+    "AC-67": [
+      {
+        "suite": "JournalV2WorktimeParityTests",
+        "test": "future rest is an atomic Journal and observation update and drives reminder"
+      }
+    ],
+    "AC-68": [
+      {
+        "suite": "JournalV2DeclaredRestTests",
+        "test": "declared rest survives replay and clearance without changing interval timestamps"
+      }
+    ],
+    "AC-69": [
+      {
+        "suite": "WorktimeTests",
+        "test": "active break consumes budget once"
+      }
+    ],
     "AC-70": [
       {
         "suite": "ReminderPlanTests",
         "test": "uncertain break and reached keep only independent reference"
       }
     ],
-    "AC-71": [],
-    "AC-72": [],
-    "AC-73": [],
+    "AC-71": [
+      {
+        "suite": "WorktimeControllerTests",
+        "test": "review preview does not persist and accepted rest survives reloading"
+      },
+      {
+        "suite": "JournalV2ReminderIntegrationTests",
+        "test": "checkpoint-only mutation makes old schema two reminder source fail closed"
+      }
+    ],
+    "AC-72": [
+      {
+        "suite": "JournalV2LiveStoreTests",
+        "test": "invalid checkpoint rolls back the event and epoch revision"
+      },
+      {
+        "suite": "CorrectionTransactionTests",
+        "test": "failed observation review leaves exact journal and checkpoint then retries once"
+      }
+    ],
+    "AC-73": [
+      {
+        "suite": "JournalV2WorktimeCorrectionTests",
+        "test": "a stale proposal after another correction cannot be applied twice"
+      }
+    ],
     "AC-74": [
       {
         "suite": "ManagedHistoryAttendanceErasureTests",
@@ -266,37 +433,105 @@
         "test": "relaunch records only the unobserved interval from durable checkpoint"
       }
     ],
-    "AC-85": [],
-    "AC-86": [],
-    "AC-87": [],
-    "AC-88": [],
-    "AC-90": [],
-    "AC-91": [],
+    "AC-85": [
+      {
+        "suite": "TimelineTests",
+        "test": "nonworking gap does not consume expected rest"
+      },
+      {
+        "suite": "HistoryReviewTests",
+        "test": "rest consumes budget while gap does not"
+      }
+    ],
+    "AC-86": [
+      {
+        "suite": "HistoryReviewTests",
+        "test": "rest consumes budget while gap does not"
+      }
+    ],
+    "AC-87": [
+      {
+        "suite": "WorktimeTests",
+        "test": "active break consumes budget once"
+      }
+    ],
+    "AC-88": [
+      {
+        "suite": "WorktimeTests",
+        "test": "active break consumes budget once"
+      }
+    ],
+    "AC-90": [
+      {
+        "suite": "RetrospectiveStartTests",
+        "test": "confirmed past start counts asserted work and preview is read only"
+      }
+    ],
+    "AC-91": [
+      {
+        "suite": "JournalV2WorktimeControllerTests",
+        "test": "new schema two controller persists initial observation with clock in"
+      }
+    ],
     "AC-92": [
       {
         "suite": "WorkdayTests",
         "test": "same second and future transitions are rejected without mutation"
       }
     ],
-    "AC-93": [],
-    "AC-94": [],
+    "AC-93": [
+      {
+        "suite": "DepartureScenarioTests",
+        "test": "working preview separates future rest from actual record"
+      }
+    ],
+    "AC-94": [
+      {
+        "suite": "DepartureScenarioTests",
+        "test": "working preview separates future rest from actual record"
+      }
+    ],
     "AC-95": [
       {
         "suite": "DepartureScenarioTests",
         "test": "working preview separates future rest from actual record"
       }
     ],
-    "AC-96": [],
+    "AC-96": [
+      {
+        "suite": "DepartureScenarioTests",
+        "test": "working preview separates future rest from actual record"
+      }
+    ],
     "AC-97": [
       {
         "suite": "DepartureScenarioTests",
         "test": "uncertainty produces bounded shortfall and surplus and ended has no future projection"
       }
     ],
-    "AC-98": [],
-    "AC-99": [],
+    "AC-98": [
+      {
+        "suite": "PanelWorkActionTests",
+        "test": "work and break actions are mutually exclusive and forbid zero length intervals"
+      }
+    ],
+    "AC-99": [
+      {
+        "suite": "PanelWorkActionTests",
+        "test": "work and break actions are mutually exclusive and forbid zero length intervals"
+      }
+    ],
     "AC-101": [],
-    "AC-102": [],
+    "AC-102": [
+      {
+        "suite": "ReminderLeadSettingsTests",
+        "test": "all combinations survive persistence encoding"
+      },
+      {
+        "suite": "ReminderPlanTests",
+        "test": "categories remain distinct even with matching triggers"
+      }
+    ],
     "AC-103": [
       {
         "suite": "ReminderPlanTests",
@@ -315,7 +550,16 @@
         "test": "infeasible past and leave now are distinguished"
       }
     ],
-    "AC-106": [],
+    "AC-106": [
+      {
+        "suite": "FutureRestControllerTests",
+        "test": "saving remaining rest changes forecast and committed reminder without changing intervals"
+      },
+      {
+        "suite": "DepartureScenarioTests",
+        "test": "infeasible past and leave now are distinguished"
+      }
+    ],
     "AC-107": [
       {
         "suite": "DepartureScenarioTests",
@@ -334,8 +578,22 @@
         "test": "break requires explicit return assumption for future preview"
       }
     ],
-    "AC-110": [],
-    "AC-111": [],
+    "AC-110": [
+      {
+        "suite": "JournalV2DesiredDepartureSafetyTests",
+        "test": "clock out after preview invalidates stale intent without writing"
+      },
+      {
+        "suite": "JournalV2DesiredDepartureRoutineTests",
+        "test": "expired candidate and changed journal are rejected without writing intention"
+      }
+    ],
+    "AC-111": [
+      {
+        "suite": "JournalV2DesiredDepartureRoutineTests",
+        "test": "expired candidate and changed journal are rejected without writing intention"
+      }
+    ],
     "AC-112": [
       {
         "suite": "ReminderPlanTests",
@@ -348,7 +606,12 @@
         "test": "categories remain distinct even with matching triggers"
       }
     ],
-    "AC-114": [],
+    "AC-114": [
+      {
+        "suite": "JournalV2DesiredDepartureSafetyTests",
+        "test": "feasible explicit intent changes only its own reminder target and can be cleared"
+      }
+    ],
     "AC-115": [
       {
         "suite": "DailyForecastTests",
@@ -359,15 +622,64 @@
         "test": "uncertain break and reached keep only independent reference"
       }
     ],
-    "AC-116": [],
-    "AC-118": [],
-    "AC-119": [],
-    "AC-120": [],
-    "AC-121": [],
-    "AC-122": [],
-    "AC-123": [],
-    "AC-124": [],
-    "AC-125": [],
+    "AC-116": [
+      {
+        "suite": "JournalV2DesiredDepartureSafetyTests",
+        "test": "warning intent cannot be committed without explicit acknowledgement"
+      }
+    ],
+    "AC-118": [
+      {
+        "suite": "BreakRecordAdvisoryTests",
+        "test": "short recorded rest does not revoke recorded goal attainment"
+      }
+    ],
+    "AC-119": [
+      {
+        "suite": "BreakRecordAdvisoryTests",
+        "test": "eight hour boundary and missing rest are distinguished"
+      }
+    ],
+    "AC-120": [
+      {
+        "suite": "TimelineTests",
+        "test": "historical rest does not consume anchored plan"
+      }
+    ],
+    "AC-121": [
+      {
+        "suite": "WorktimeTests",
+        "test": "active break consumes budget once"
+      }
+    ],
+    "AC-122": [
+      {
+        "suite": "WorktimeTests",
+        "test": "exact before later uncertainty"
+      }
+    ],
+    "AC-123": [
+      {
+        "suite": "JournalV2DesiredDepartureSafetyTests",
+        "test": "warning intent cannot be committed without explicit acknowledgement"
+      }
+    ],
+    "AC-124": [
+      {
+        "suite": "JournalV2WorktimeParityTests",
+        "test": "future rest is an atomic Journal and observation update and drives reminder"
+      }
+    ],
+    "AC-125": [
+      {
+        "suite": "JournalV2DesiredDepartureRoutineTests",
+        "test": "expired candidate and changed journal are rejected without writing intention"
+      },
+      {
+        "suite": "ReminderPlanTests",
+        "test": "elapsed and exact now triggers are omitted"
+      }
+    ],
     "AC-126": [
       {
         "suite": "DepartureScenarioTests",
@@ -380,16 +692,44 @@
         "test": "break requires explicit return assumption for future preview"
       }
     ],
-    "AC-128": [],
+    "AC-128": [
+      {
+        "suite": "WorktimeTests",
+        "test": "impossible rest and leave now"
+      },
+      {
+        "suite": "DepartureScenarioTests",
+        "test": "break requires explicit return assumption for future preview"
+      }
+    ],
     "AC-129": [
       {
         "suite": "DepartureScenarioTests",
         "test": "uncertainty produces bounded shortfall and surplus and ended has no future projection"
       }
     ],
-    "AC-130": [],
-    "AC-131": [],
-    "AC-132": [],
+    "AC-130": [
+      {
+        "suite": "WorktimeTests",
+        "test": "active break consumes budget once"
+      },
+      {
+        "suite": "JournalV2WorktimeParityTests",
+        "test": "on break rest changes do not forge a working checkpoint"
+      }
+    ],
+    "AC-131": [
+      {
+        "suite": "ConcurrentCatalogWriterTests",
+        "test": "competing clock ins preserve exactly one active workday"
+      }
+    ],
+    "AC-132": [
+      {
+        "suite": "JournalV2LiveStoreTests",
+        "test": "invalid checkpoint rolls back the event and epoch revision"
+      }
+    ],
     "AC-133": [],
     "AC-134": [
       {
@@ -397,20 +737,68 @@
         "test": "finalization resumes at each durable boundary and preserves an external copy"
       }
     ],
-    "AC-135": [],
-    "AC-136": [],
-    "AC-137": [],
-    "AC-139": [],
-    "AC-140": [],
-    "AC-141": [],
-    "AC-142": [],
+    "AC-135": [
+      {
+        "suite": "JournalV2CorrectionsTests",
+        "test": "reset epoch rejects pending correction proposal without writing"
+      }
+    ],
+    "AC-136": [
+      {
+        "suite": "JournalV2DesiredDepartureSafetyTests",
+        "test": "feasible explicit intent changes only its own reminder target and can be cleared"
+      }
+    ],
+    "AC-137": [
+      {
+        "suite": "IndependentReminderTests",
+        "test": "independent categories require opt in and survive ineligible desired departure"
+      }
+    ],
+    "AC-139": [
+      {
+        "suite": "TimelineTests",
+        "test": "nonworking gap does not consume expected rest"
+      },
+      {
+        "suite": "BreakRecordAdvisoryTests",
+        "test": "uncertain work has a separate possible review hint"
+      }
+    ],
+    "AC-140": [
+      {
+        "suite": "DailyForecastTests",
+        "test": "break and ended states suppress future predictions"
+      },
+      {
+        "suite": "WorktimeTests",
+        "test": "possible not confirmed"
+      }
+    ],
+    "AC-141": [
+      {
+        "suite": "TimelineTests",
+        "test": "overlapping observations count once and only within work"
+      }
+    ],
+    "AC-142": [
+      {
+        "suite": "TimelineTests",
+        "test": "open work at clock in has zero duration"
+      }
+    ],
     "AC-143": [
       {
         "suite": "WorkdayTests",
         "test": "same second and future transitions are rejected without mutation"
       }
     ],
-    "AC-144": [],
+    "AC-144": [
+      {
+        "suite": "RetrospectiveStartTests",
+        "test": "future and overlapping starts leave store unchanged"
+      }
+    ],
     "AC-145": [
       {
         "suite": "WorkdayTests",
@@ -429,8 +817,18 @@
         "test": "closed snapshot clips valid observations at actual end"
       }
     ],
-    "AC-148": [],
-    "AC-149": [],
+    "AC-148": [
+      {
+        "suite": "HistoryReviewTests",
+        "test": "confirm work removes only selected uncertainty"
+      }
+    ],
+    "AC-149": [
+      {
+        "suite": "HistoryReviewTests",
+        "test": "review through now keeps active interval open"
+      }
+    ],
     "AC-150": [
       {
         "suite": "JournalV2ConfirmedReviewTests",
@@ -459,8 +857,22 @@
         "test": "routine review preserves exact selection and audit after sixty seconds"
       }
     ],
-    "AC-154": [],
-    "AC-155": [],
+    "AC-154": [
+      {
+        "suite": "CatalogReviewTests",
+        "test": "late observations cannot resurrect confirmed range"
+      }
+    ],
+    "AC-155": [
+      {
+        "suite": "JournalV2WorktimeCorrectionTests",
+        "test": "a historical ended day can be corrected without losing the current day checkpoint"
+      },
+      {
+        "suite": "CatalogReviewTests",
+        "test": "review prior ended day preserves newer active day"
+      }
+    ],
     "AC-156": [
       {
         "suite": "JournalV2LiveStoreTests",
@@ -499,7 +911,16 @@
         "test": "actual near byte limit rejects observation without mutation and reserves exit"
       }
     ],
-    "AC-161": [],
+    "AC-161": [
+      {
+        "suite": "JournalV2CorrectionsTests",
+        "test": "reviewed uncertainty persists as an audited event after restart"
+      },
+      {
+        "suite": "JournalV2LiveStoreTests",
+        "test": "fresh schema two stores journal and replays on reopening"
+      }
+    ],
     "AC-162": [
       {
         "suite": "JournalV2BackupTests",
@@ -516,12 +937,54 @@
         "test": "stale version cannot overwrite a committed journal event"
       }
     ],
-    "AC-164": [],
-    "AC-165": [],
-    "AC-166": [],
-    "AC-167": [],
-    "AC-168": [],
-    "AC-169": [],
+    "AC-164": [
+      {
+        "suite": "CatalogReviewTests",
+        "test": "invalid observation and duplicate review do not mutate catalog"
+      },
+      {
+        "suite": "CatalogReviewTests",
+        "test": "late observations cannot resurrect confirmed range"
+      }
+    ],
+    "AC-165": [
+      {
+        "suite": "JournalV2CorrectionsTests",
+        "test": "reset epoch rejects pending correction proposal without writing"
+      }
+    ],
+    "AC-166": [
+      {
+        "suite": "JournalV2BackupTests",
+        "test": "unsupported, malformed, oversized and future archives fail closed"
+      }
+    ],
+    "AC-167": [
+      {
+        "suite": "ReferenceTimeTests",
+        "test": "next day must be explicit"
+      },
+      {
+        "suite": "JournalV2ClockInReferenceTests",
+        "test": "clock in reference uses actual commit sample and remains independent of work target"
+      }
+    ],
+    "AC-168": [
+      {
+        "suite": "ReferenceTimeTests",
+        "test": "spring forward time is not shifted silently"
+      },
+      {
+        "suite": "ReferenceTimeTests",
+        "test": "skipped civil day is not silently moved"
+      }
+    ],
+    "AC-169": [
+      {
+        "suite": "ReferenceTimeTests",
+        "test": "fall back requires explicit occurrence"
+      }
+    ],
     "AC-170": [
       {
         "suite": "DailyForecastTests",
