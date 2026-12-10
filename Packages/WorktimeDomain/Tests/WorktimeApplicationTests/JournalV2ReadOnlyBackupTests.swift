@@ -139,6 +139,46 @@ struct JournalV2ReadOnlyBackupTests {
         }
     }
 
+    @Test(arguments: [
+        ManagedHistoryErasureIntentFile.filename, ManagedHistoryErasureProgressFile.filename,
+        ManagedHistoryErasureCompletion.filename
+    ])
+    func `late erasure marker fences an already active controller and repository`(filename: String) throws {
+        try fixture { url, destination in
+            let (repo, id, _) = try working(at: url)
+            let first = try ClockSample(wall: 101, uptime: 101)
+            var controller = try JournalV2WorktimeController(url: url, sample: first)
+            let saved = try repo.load(now: 101)
+            let original = try Data(contentsOf: url)
+            let marker = url.deletingLastPathComponent().appendingPathComponent(filename)
+            let bytes = Data("pending".utf8)
+            try BackupFile.publish(bytes, to: marker)
+            let next = try ClockSample(wall: 102, uptime: 102)
+            #expect(throws: ManagedHistoryPersistenceError.pendingIntent) {
+                try controller.refresh(sample: next)
+            }
+            #expect(throws: ManagedHistoryPersistenceError.pendingIntent) {
+                try controller.perform(.startBreak, sample: next)
+            }
+            #expect(throws: ManagedHistoryPersistenceError.pendingIntent) {
+                try controller.reminderState(sample: next)
+            }
+            #expect(throws: ManagedHistoryPersistenceError.pendingIntent) {
+                try controller.writeBackup(to: destination, now: 102)
+            }
+            #expect(throws: ManagedHistoryPersistenceError.pendingIntent) {
+                try repo.saveObservationCheckpoint(dayID: id, observedAt: 102, now: 102, matching: saved)
+            }
+            #expect(throws: ManagedHistoryPersistenceError.pendingIntent) {
+                try repo.revalidate(saved, now: 102)
+            }
+            #expect(!FileManager.default.fileExists(atPath: destination.path))
+            #expect(try Data(contentsOf: url) == original)
+            #expect(try BackupFile.load(marker) == bytes)
+            #expect(JournalV2Repository.sameCommittedState(saved, try repo.load(now: 102)))
+        }
+    }
+
     @Test func `existing backup is never replaced by a second publication`() throws {
         try fixture { url, destination in
             _ = try working(at: url)
