@@ -233,6 +233,7 @@ public struct JournalV2WorktimeController {
         sample: ClockSample, departureLeads: Set<ReminderLead> = [.fifteen],
         earliestLeads: Set<ReminderLead> = [], referenceEnabled: Bool = false
     ) throws -> ReminderSyncState? {
+        try repository.requireNoPendingErasure()
         var checked = clock
         guard try checked.advance(to: sample) == nil else { return nil }
         let stored = try repository.revalidate(session, now: sample.wall)
@@ -288,6 +289,7 @@ public struct JournalV2WorktimeController {
 
     /// Package-internal for schema-2 confirmation flows in JournalV2WorktimeIntent.
     mutating func saveCheckpoint(sample: ClockSample) throws {
+        try repository.requireNoPendingErasure()
         guard let day = activeWorkingDay else { return }
         if let observed = session.checkpoint?.observedAt {
             guard observed <= sample.wall else { throw ApplicationClockError.unreliableClock }
@@ -301,6 +303,7 @@ public struct JournalV2WorktimeController {
     }
 
     private mutating func observe(_ sample: ClockSample) throws {
+        try repository.requireNoPendingErasure()
         var nextClock = clock
         let gap = try nextClock.advance(to: sample)
         if let gap, let day = activeWorkingDay, let start = day.intervals.last?.start {

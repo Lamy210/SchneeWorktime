@@ -109,9 +109,19 @@ public struct JournalV2Repository {
         try JournalV2Session(store.load(now: now))
     }
 
+    /// Normal operations must stop if erasure becomes pending after activation.
+    /// Raw load/inspect remain available for maintenance and recovery diagnosis.
+    package func requireNoPendingErasure() throws {
+        guard try !ManagedHistoryStartupFence.hasPending(in: databaseURL.deletingLastPathComponent()) else {
+            throw ManagedHistoryPersistenceError.pendingIntent
+        }
+    }
+
     /// A checkpoint update at the same revision still invalidates the prior session.
     public func revalidate(_ cached: JournalV2Session, now: Int64) throws -> JournalV2Session {
+        try requireNoPendingErasure()
         let current = try store.load(now: now)
+        try requireNoPendingErasure()
         guard current.version == cached.version else { throw SnapshotStoreError.staleVersion }
         guard Self.matches(current, cached.source) else {
             throw JournalMigrationError.verificationFailed
@@ -174,7 +184,8 @@ public struct JournalV2Repository {
     public func saveObservationCheckpoint(
         dayID: UUID, observedAt: Int64, now: Int64, matching session: JournalV2Session
     ) throws -> JournalV2Session {
-        try JournalV2Session(store.saveObservationCheckpoint(
+        try requireNoPendingErasure()
+        return try JournalV2Session(store.saveObservationCheckpoint(
             dayID: dayID, observedAt: observedAt, matching: session.source, now: now
         ))
     }
@@ -192,6 +203,7 @@ public struct JournalV2Repository {
         to destination: URL, now: Int64, matching session: JournalV2Session
     ) throws {
         let data = try makeBackup(now: now, matching: session)
+        try requireNoPendingErasure()
         try BackupFile.publish(data, to: destination, maxBytes: JournalV2Backup.maxBytes)
         // A failed readback after durable publication is ambiguous, never delete or retry blindly.
         guard try BackupFile.load(destination, maxBytes: JournalV2Backup.maxBytes) == data else {
@@ -224,6 +236,7 @@ public struct JournalV2Repository {
             guard observedAt == nil else { throw ObservationCheckpointError.invalid }
             return current
         }
+        try requireNoPendingErasure()
         let committed = try store.append(
             event, matching: session.source, now: event.now, observedAt: observedAt
         )
@@ -357,6 +370,7 @@ public extension JournalV2Repository {
         // Verify and durably preserve the exact committed generation, then verify again
         // inside the SQLite write transaction to reject any concurrent mutation.
         try writeBackup(to: destination, now: now, matching: current)
+        try requireNoPendingErasure()
         let restored = try store.replaceForRollback(
             proposal.candidate, matching: current.source, now: now
         )
