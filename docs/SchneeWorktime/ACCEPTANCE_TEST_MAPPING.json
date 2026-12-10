@@ -5,31 +5,114 @@
     "AC-02": [],
     "AC-03": [],
     "AC-04": [],
-    "AC-05": [],
-    "AC-06": [],
+    "AC-05": [
+      {
+        "suite": "DailyForecastTests",
+        "test": "distinct targets include future rest only in departure"
+      },
+      {
+        "suite": "DepartureCountdownTests",
+        "test": "departure and earliest goal are separate and update with observed time"
+      }
+    ],
+    "AC-06": [
+      {
+        "suite": "DailyForecastTests",
+        "test": "confirmed attainment retires target countdown despite remaining rest"
+      }
+    ],
     "AC-07": [],
     "AC-08": [],
-    "AC-09": [],
+    "AC-09": [
+      {
+        "suite": "DailyForecastTests",
+        "test": "break and ended states suppress future predictions"
+      }
+    ],
     "AC-10": [],
     "AC-11": [],
     "AC-12": [],
     "AC-13": [],
     "AC-14": [],
-    "AC-15": [],
-    "AC-16": [],
+    "AC-15": [
+      {
+        "suite": "WorkdayTests",
+        "test": "cross midnight resume keeps identity and excludes gap"
+      }
+    ],
+    "AC-16": [
+      {
+        "suite": "WorkdayTests",
+        "test": "stale and duplicate actions leave state unchanged"
+      }
+    ],
     "AC-17": [],
-    "AC-18": [],
+    "AC-18": [
+      {
+        "suite": "WorkdayTests",
+        "test": "cross midnight resume keeps identity and excludes gap"
+      }
+    ],
     "AC-19": [],
-    "AC-20": [],
+    "AC-20": [
+      {
+        "suite": "WorkdayTests",
+        "test": "stale and duplicate actions leave state unchanged"
+      }
+    ],
     "AC-21": [],
-    "AC-22": [],
-    "AC-23": [],
-    "AC-24": [],
-    "AC-25": [],
-    "AC-26": [],
-    "AC-27": [],
-    "AC-28": [],
-    "AC-29": [],
+    "AC-22": [
+      {
+        "suite": "ReminderSyncTests",
+        "test": "scheduling error is retryable and never sticks busy flag"
+      }
+    ],
+    "AC-23": [
+      {
+        "suite": "ReminderSyncTests",
+        "test": "repeated reconciliation is idempotent"
+      }
+    ],
+    "AC-24": [
+      {
+        "suite": "ReminderPlanTests",
+        "test": "default prepares for departure not earliest goal"
+      }
+    ],
+    "AC-25": [
+      {
+        "suite": "ReminderPlanTests",
+        "test": "elapsed and exact now triggers are omitted"
+      },
+      {
+        "suite": "ReminderSyncTests",
+        "test": "elapsed request during reconciliation is not scheduled"
+      }
+    ],
+    "AC-26": [
+      {
+        "suite": "ReminderPlanTests",
+        "test": "uncertain break and reached keep only independent reference"
+      }
+    ],
+    "AC-27": [
+      {
+        "suite": "ReminderSyncTests",
+        "test": "permission denial clears owned but not unrelated pending requests"
+      }
+    ],
+    "AC-28": [
+      {
+        "suite": "JournalV2WorktimeControllerTests",
+        "test": "sleep gap is uncertain before clock out and survives reopening"
+      }
+    ],
+    "AC-29": [
+      {
+        "suite": "JournalV2WorktimeControllerTests",
+        "test": "clock regression refuses writes and leaves stored checkpoint intact"
+      }
+    ],
     "AC-30": [],
     "AC-31": [
       {
@@ -38,33 +121,132 @@
       }
     ],
     "AC-32": [],
-    "AC-41": [],
-    "AC-42": [],
-    "AC-43": [],
-    "AC-44": [],
-    "AC-45": [],
-    "AC-46": [],
-    "AC-47": [],
-    "AC-48": [],
+    "AC-41": [
+      {
+        "suite": "WorkdayTests",
+        "test": "clock out during break requires confirmation"
+      }
+    ],
+    "AC-42": [
+      {
+        "suite": "WorkdayTests",
+        "test": "clock out during break requires confirmation"
+      }
+    ],
+    "AC-43": [
+      {
+        "suite": "JournalV2WorktimeControllerTests",
+        "test": "sleep gap is uncertain before clock out and survives reopening"
+      }
+    ],
+    "AC-44": [
+      {
+        "suite": "DailyForecastTests",
+        "test": "uncertainty prevents exact future prediction"
+      }
+    ],
+    "AC-45": [
+      {
+        "suite": "JournalV2ConfirmedReviewTests",
+        "test": "whole unknown gap is not treated as work until explicit commit"
+      }
+    ],
+    "AC-46": [
+      {
+        "suite": "JournalV2ConfirmedReviewTests",
+        "test": "confirmed partial rest review is audit logged without modifying other unknown intervals"
+      }
+    ],
+    "AC-47": [
+      {
+        "suite": "DailyForecastTests",
+        "test": "break and ended states suppress future predictions"
+      }
+    ],
+    "AC-48": [
+      {
+        "suite": "DailyForecastTests",
+        "test": "break and ended states suppress future predictions"
+      },
+      {
+        "suite": "WorkdayTests",
+        "test": "work break and clock out freeze recorded time"
+      }
+    ],
     "AC-49": [],
     "AC-50": [],
     "AC-51": [],
-    "AC-52": [],
+    "AC-52": [
+      {
+        "suite": "ReminderSyncTests",
+        "test": "replacement waits for cancellation to become observable"
+      }
+    ],
     "AC-53": [],
-    "AC-57": [],
-    "AC-58": [],
-    "AC-59": [],
-    "AC-60": [],
-    "AC-61": [],
-    "AC-62": [],
+    "AC-57": [
+      {
+        "suite": "JournalV2WorktimeControllerTests",
+        "test": "relaunch records only the unobserved interval from durable checkpoint"
+      }
+    ],
+    "AC-58": [
+      {
+        "suite": "JournalV2WorktimeControllerTests",
+        "test": "break does not create uncertain work and end break starts fresh checkpoint"
+      }
+    ],
+    "AC-59": [
+      {
+        "suite": "WorkdayTests",
+        "test": "cross midnight resume keeps identity and excludes gap"
+      }
+    ],
+    "AC-60": [
+      {
+        "suite": "WorkdayTests",
+        "test": "cannot resume old day or reuse its identity"
+      }
+    ],
+    "AC-61": [
+      {
+        "suite": "WorkdayTests",
+        "test": "same second and future transitions are rejected without mutation"
+      }
+    ],
+    "AC-62": [
+      {
+        "suite": "DailyForecastTests",
+        "test": "uncertainty prevents exact future prediction"
+      }
+    ],
     "AC-63": [],
-    "AC-64": [],
-    "AC-65": [],
-    "AC-66": [],
+    "AC-64": [
+      {
+        "suite": "JournalV2ConfirmedReviewTests",
+        "test": "confirmed partial rest review is audit logged without modifying other unknown intervals"
+      }
+    ],
+    "AC-65": [
+      {
+        "suite": "JournalV2ConfirmedReviewTests",
+        "test": "whole unknown gap is not treated as work until explicit commit"
+      }
+    ],
+    "AC-66": [
+      {
+        "suite": "DailyForecastTests",
+        "test": "uncertainty prevents exact future prediction"
+      }
+    ],
     "AC-67": [],
     "AC-68": [],
     "AC-69": [],
-    "AC-70": [],
+    "AC-70": [
+      {
+        "suite": "ReminderPlanTests",
+        "test": "uncertain break and reached keep only independent reference"
+      }
+    ],
     "AC-71": [],
     "AC-72": [],
     "AC-73": [],
@@ -78,36 +260,105 @@
         "test": "explicit consent clears active history and checkpoint in new epoch"
       }
     ],
-    "AC-75": [],
+    "AC-75": [
+      {
+        "suite": "JournalV2WorktimeControllerTests",
+        "test": "relaunch records only the unobserved interval from durable checkpoint"
+      }
+    ],
     "AC-85": [],
     "AC-86": [],
     "AC-87": [],
     "AC-88": [],
     "AC-90": [],
     "AC-91": [],
-    "AC-92": [],
+    "AC-92": [
+      {
+        "suite": "WorkdayTests",
+        "test": "same second and future transitions are rejected without mutation"
+      }
+    ],
     "AC-93": [],
     "AC-94": [],
-    "AC-95": [],
+    "AC-95": [
+      {
+        "suite": "DepartureScenarioTests",
+        "test": "working preview separates future rest from actual record"
+      }
+    ],
     "AC-96": [],
-    "AC-97": [],
+    "AC-97": [
+      {
+        "suite": "DepartureScenarioTests",
+        "test": "uncertainty produces bounded shortfall and surplus and ended has no future projection"
+      }
+    ],
     "AC-98": [],
     "AC-99": [],
     "AC-101": [],
     "AC-102": [],
-    "AC-103": [],
-    "AC-104": [],
-    "AC-105": [],
+    "AC-103": [
+      {
+        "suite": "ReminderPlanTests",
+        "test": "elapsed and exact now triggers are omitted"
+      }
+    ],
+    "AC-104": [
+      {
+        "suite": "ReminderSyncTests",
+        "test": "permission denial clears owned but not unrelated pending requests"
+      }
+    ],
+    "AC-105": [
+      {
+        "suite": "DepartureScenarioTests",
+        "test": "infeasible past and leave now are distinguished"
+      }
+    ],
     "AC-106": [],
-    "AC-107": [],
-    "AC-108": [],
-    "AC-109": [],
+    "AC-107": [
+      {
+        "suite": "DepartureScenarioTests",
+        "test": "infeasible past and leave now are distinguished"
+      }
+    ],
+    "AC-108": [
+      {
+        "suite": "DepartureScenarioTests",
+        "test": "infeasible past and leave now are distinguished"
+      }
+    ],
+    "AC-109": [
+      {
+        "suite": "DepartureScenarioTests",
+        "test": "break requires explicit return assumption for future preview"
+      }
+    ],
     "AC-110": [],
     "AC-111": [],
-    "AC-112": [],
-    "AC-113": [],
+    "AC-112": [
+      {
+        "suite": "ReminderPlanTests",
+        "test": "default prepares for departure not earliest goal"
+      }
+    ],
+    "AC-113": [
+      {
+        "suite": "ReminderPlanTests",
+        "test": "categories remain distinct even with matching triggers"
+      }
+    ],
     "AC-114": [],
-    "AC-115": [],
+    "AC-115": [
+      {
+        "suite": "DailyForecastTests",
+        "test": "confirmed attainment retires target countdown despite remaining rest"
+      },
+      {
+        "suite": "ReminderPlanTests",
+        "test": "uncertain break and reached keep only independent reference"
+      }
+    ],
     "AC-116": [],
     "AC-118": [],
     "AC-119": [],
@@ -117,10 +368,25 @@
     "AC-123": [],
     "AC-124": [],
     "AC-125": [],
-    "AC-126": [],
-    "AC-127": [],
+    "AC-126": [
+      {
+        "suite": "DepartureScenarioTests",
+        "test": "break requires explicit return assumption for future preview"
+      }
+    ],
+    "AC-127": [
+      {
+        "suite": "DepartureScenarioTests",
+        "test": "break requires explicit return assumption for future preview"
+      }
+    ],
     "AC-128": [],
-    "AC-129": [],
+    "AC-129": [
+      {
+        "suite": "DepartureScenarioTests",
+        "test": "uncertainty produces bounded shortfall and surplus and ended has no future projection"
+      }
+    ],
     "AC-130": [],
     "AC-131": [],
     "AC-132": [],
@@ -138,15 +404,45 @@
     "AC-140": [],
     "AC-141": [],
     "AC-142": [],
-    "AC-143": [],
+    "AC-143": [
+      {
+        "suite": "WorkdayTests",
+        "test": "same second and future transitions are rejected without mutation"
+      }
+    ],
     "AC-144": [],
-    "AC-145": [],
-    "AC-146": [],
-    "AC-147": [],
+    "AC-145": [
+      {
+        "suite": "WorkdayTests",
+        "test": "touching workday boundaries are valid"
+      }
+    ],
+    "AC-146": [
+      {
+        "suite": "WorkdayTests",
+        "test": "stale and duplicate actions leave state unchanged"
+      }
+    ],
+    "AC-147": [
+      {
+        "suite": "WorkdayTests",
+        "test": "closed snapshot clips valid observations at actual end"
+      }
+    ],
     "AC-148": [],
     "AC-149": [],
-    "AC-150": [],
-    "AC-151": [],
+    "AC-150": [
+      {
+        "suite": "JournalV2ConfirmedReviewTests",
+        "test": "invalid selection outside the displayed gap is rejected without an event"
+      }
+    ],
+    "AC-151": [
+      {
+        "suite": "JournalV2ConfirmedReviewTests",
+        "test": "explicit repreview after normal checkpoint update is read only until new confirmation"
+      }
+    ],
     "AC-152": [
       {
         "suite": "JournalV2ConfirmedReviewTests",
@@ -157,7 +453,12 @@
         "test": "external checkpoint-only change rejects a current-looking review proposal"
       }
     ],
-    "AC-153": [],
+    "AC-153": [
+      {
+        "suite": "JournalV2ConfirmedReviewTests",
+        "test": "routine review preserves exact selection and audit after sixty seconds"
+      }
+    ],
     "AC-154": [],
     "AC-155": [],
     "AC-156": [
@@ -221,8 +522,27 @@
     "AC-167": [],
     "AC-168": [],
     "AC-169": [],
-    "AC-170": [],
-    "AC-171": [],
-    "AC-172": []
+    "AC-170": [
+      {
+        "suite": "DailyForecastTests",
+        "test": "confirmed attainment retires target countdown despite remaining rest"
+      }
+    ],
+    "AC-171": [
+      {
+        "suite": "DailyForecastTests",
+        "test": "uncertainty prevents exact future prediction"
+      }
+    ],
+    "AC-172": [
+      {
+        "suite": "DailyForecastTests",
+        "test": "overflow and invalid durations fail closed"
+      },
+      {
+        "suite": "DepartureCountdownTests",
+        "test": "expired reversed or overflowing projections are unavailable"
+      }
+    ]
   }
 }

@@ -1,8 +1,14 @@
 """Offline contract checks; no GitHub token or network required."""
+import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
-from audit_worktime_release import AuditError
-from collect_worktime_evidence import REPO, WORKFLOWS, collect, observe, validate_mapping
+from audit_worktime_release import AuditError, MATRIX, ROOT, matrix_p0, parse_evidence
+from collect_worktime_evidence import (
+    MAPPING, REPO, WORKFLOWS, collect, observe, require_clean_source, validate_mapping,
+    verify_candidate_sources,
+)
 
 SHA = "a" * 40
 NAME = "Tests"
@@ -56,6 +62,39 @@ class CollectorTests(unittest.TestCase):
     def test_incomplete_page_rejected(self):
         with self.assertRaises(AuditError):
             observe(NAME, SHA, [run()], lambda _: {"total_count": 10, "jobs": jobs()})
+
+    def test_repository_candidate_declarations_exist(self):
+        mapping = validate_mapping(parse_evidence(MAPPING.read_text(encoding="utf-8")),
+                                   matrix_p0(MATRIX.read_text(encoding="utf-8")))
+        verify_candidate_sources(mapping, ROOT / "Packages/WorktimeDomain/Tests")
+
+    def test_missing_and_ambiguous_declarations_fail_closed(self):
+        mapping = {"AC-01": [{"suite": "Example", "test": "named test"}]}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with self.assertRaises(AuditError):
+                verify_candidate_sources(mapping, root)
+            source = root / "Example.swift"
+            source.write_text("struct Example { func `different test`() {} }", encoding="utf-8")
+            with self.assertRaises(AuditError):
+                verify_candidate_sources(mapping, root)
+            source.write_text("struct Example { func `named test`() {} }", encoding="utf-8")
+            verify_candidate_sources(mapping, root)
+            (root / "other").mkdir()
+            (root / "other/Example.swift").write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
+            with self.assertRaises(AuditError):
+                verify_candidate_sources(mapping, root)
+
+    def test_checkout_binding_rejects_mismatch_or_dirty_inputs(self):
+        with patch("collect_worktime_evidence.subprocess.check_output", return_value="b" * 40):
+            with self.assertRaises(AuditError):
+                require_clean_source(SHA)
+        with patch("collect_worktime_evidence.subprocess.check_output",
+                   side_effect=[SHA + "\n", " M docs/SchneeWorktime/ACCEPTANCE_TEST_MAPPING.json\n"]):
+            with self.assertRaises(AuditError):
+                require_clean_source(SHA)
+        with patch("collect_worktime_evidence.subprocess.check_output", side_effect=[SHA + "\n", ""]):
+            require_clean_source(SHA)
 
     def test_mapping_exact_coverage_and_no_auto_pass(self):
         mapping = validate_mapping({"schema_version": 1, "p0": {"AC-01": []}}, {"AC-01"})
