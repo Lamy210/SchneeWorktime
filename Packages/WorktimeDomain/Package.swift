@@ -7,7 +7,8 @@ let package = Package(
     products: [
         .library(name: "WorktimeDomain", targets: ["WorktimeDomain"]),
         .library(name: "WorktimeStore", targets: ["WorktimeStore"]),
-        .executable(name: "SchneeWorktime", targets: ["SchneeWorktime"])
+        .executable(name: "SchneeWorktime", targets: ["SchneeWorktime"]),
+        .executable(name: "WorktimeFaultProbe", targets: ["WorktimeFaultProbe"])
     ],
     targets: [
         .target(name: "WorktimeDomain"),
@@ -22,6 +23,7 @@ let package = Package(
         ),
         .target(name: "WorktimeSystemIntegrationPoC"),
         .testTarget(name: "WorktimeSystemIntegrationPoCTests", dependencies: ["WorktimeSystemIntegrationPoC"]),
-        .executableTarget(name: "SchneeWorktime", dependencies: ["WorktimeApplication", "WorktimeDomain"])
+        .executableTarget(name: "SchneeWorktime", dependencies: ["WorktimeApplication", "WorktimeDomain"]),
+        .executableTarget(name: "WorktimeFaultProbe", dependencies: ["WorktimeStore", "WorktimeDomain"])
     ]
 )
