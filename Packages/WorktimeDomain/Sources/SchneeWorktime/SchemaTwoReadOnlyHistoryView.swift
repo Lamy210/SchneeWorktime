@@ -11,11 +11,16 @@
         @ObservedObject var model: DesktopModel
         @State private var page: JournalV2ReadOnlyInspection?
         @State private var notice: String?
+        @State private var invalidated = false
         @State private var confirmWriteMode = false
         @AppStorage("worktimeQuickActivation") private var quickActivation = false
 
         private var displayed: JournalV2ReadOnlyInspection? {
-            page ?? model.schemaTwoInspection
+            guard !invalidated, let initial = model.schemaTwoInspection else { return nil }
+            if let page, page.matchesCommittedState(initial) {
+                return page
+            }
+            return initial
         }
 
         var body: some View {
@@ -44,6 +49,7 @@
                     page = nil
                     notice = nil
                     model.open(create: false)
+                    invalidated = model.schemaTwoInspection == nil
                 }
                 .disabled(model.choosingBackupDestination || model.maintenanceInProgress)
                 Text("閲覧そのものでは観測・保存を行いません。容量不足時の退勤は明示確認が必要です。")
@@ -61,6 +67,7 @@
             .onChange(of: model.schemaTwoInspection?.version) { _, _ in
                 page = nil
                 notice = nil
+                invalidated = model.schemaTwoInspection == nil
             }
         }
 
@@ -153,8 +160,10 @@
             notice = nil
             do {
                 page = try model.schemaTwoHistoryPage(offset: offset, previous: snapshot)
+                invalidated = false
             } catch {
                 page = nil
+                invalidated = true
                 notice = "保存版またはCheckpointが変化したため、履歴を再検証してください。"
             }
         }

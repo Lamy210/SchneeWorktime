@@ -31,6 +31,10 @@ public struct JournalV2WorktimeController {
         url: URL, createIfMissing: Bool = false, requireNew: Bool = false,
         expectedReadOnly: JournalV2Session? = nil, sample: ClockSample
     ) throws {
+        // Direct callers must obey the same erasure fence as the read-only activation path.
+        guard try !ManagedHistoryStartupFence.hasPending(in: url.deletingLastPathComponent()) else {
+            throw JournalV2ReadOnlyActivationError.staleSnapshot
+        }
         repository = try JournalV2Repository(
             url: url, createIfMissing: createIfMissing, requireNew: requireNew
         )
@@ -41,6 +45,9 @@ public struct JournalV2WorktimeController {
             else {
                 throw JournalV2ReadOnlyActivationError.staleSnapshot
             }
+        }
+        guard try !ManagedHistoryStartupFence.hasPending(in: url.deletingLastPathComponent()) else {
+            throw JournalV2ReadOnlyActivationError.staleSnapshot
         }
         clock = ClockObservation(initial: sample)
         try recoverOpenInterval(sample: sample)

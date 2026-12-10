@@ -24,7 +24,9 @@ public struct JournalV2ReadOnlyInspection {
         url: URL, now: Int64, offset: Int = 0, previous: JournalV2ReadOnlyInspection? = nil,
         period: WorktimeSummaryPeriod? = nil
     ) throws {
+        try Self.requireNoPendingErasure(url)
         let current = try JournalV2Repository.inspectReadOnly(url: url, now: now)
+        try Self.requireNoPendingErasure(url)
         if let previous {
             guard previous.history.period == period,
                   JournalV2Repository.sameCommittedState(previous.source, current)
@@ -45,6 +47,12 @@ public struct JournalV2ReadOnlyInspection {
         history = try WorktimeHistory(
             catalog: current.catalog, version: current.version, now: now, offset: offset, period: period
         )
+    }
+
+    private static func requireNoPendingErasure(_ url: URL) throws {
+        guard try !ManagedHistoryStartupFence.hasPending(in: url.deletingLastPathComponent()) else {
+            throw JournalV2ReadOnlyActivationError.staleSnapshot
+        }
     }
 
     public func matchesCommittedState(_ other: Self) -> Bool {
@@ -69,7 +77,9 @@ public struct JournalV2ReadOnlyInspection {
     /// Validate every persisted event and the checkpoint before enabling a
     /// new writable controller. No recovery or DB mutation occurs here.
     public func validateCurrent(url: URL, now: Int64) throws {
+        try Self.requireNoPendingErasure(url)
         _ = try JournalV2Repository.revalidateReadOnly(url: url, now: now, matching: source)
+        try Self.requireNoPendingErasure(url)
     }
 
     /// Revalidate the exact saved generation before projecting completed-day totals.
@@ -110,7 +120,8 @@ public struct JournalV2ReadOnlyInspection {
     /// The initial writable session compares the complete saved Journal and
     /// checkpoint before performing any crash-gap recovery or observation write.
     public func openWorkSession(url: URL, sample: ClockSample) throws -> JournalV2WorktimeController {
-        try JournalV2WorktimeController(
+        try Self.requireNoPendingErasure(url)
+        return try JournalV2WorktimeController(
             url: url, expectedReadOnly: source, sample: sample
         )
     }

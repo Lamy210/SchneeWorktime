@@ -83,15 +83,21 @@ public struct JournalV2Repository {
     public static func writeReadOnlyBackup(
         from url: URL, to destination: URL, now: Int64, matching expected: JournalV2Session
     ) throws {
-        let sourceDirectory = try DatabaseFileGuard.canonicalURL(url)
-            .deletingLastPathComponent().pathComponents
+        let sourceRoot = try DatabaseFileGuard.canonicalURL(url).deletingLastPathComponent()
+        let sourceDirectory = sourceRoot.pathComponents
         let destinationDirectory = destination.deletingLastPathComponent()
             .resolvingSymlinksInPath().pathComponents
         guard destination.isFileURL, !destinationDirectory.starts(with: sourceDirectory) else {
             throw BackupFileError.invalidDestination
         }
+        guard try !ManagedHistoryStartupFence.hasPending(in: sourceRoot) else {
+            throw ManagedHistoryPersistenceError.pendingIntent
+        }
         let current = try revalidateReadOnly(url: url, now: now, matching: expected)
         let bytes = try JournalV2Backup.encode(current.source, now: now)
+        guard try !ManagedHistoryStartupFence.hasPending(in: sourceRoot) else {
+            throw ManagedHistoryPersistenceError.pendingIntent
+        }
         try BackupFile.publish(bytes, to: destination, maxBytes: JournalV2Backup.maxBytes)
         // Do not delete an archive when a publication/readback is ambiguous.
         guard try BackupFile.load(destination, maxBytes: JournalV2Backup.maxBytes) == bytes else {

@@ -18,6 +18,10 @@
                 (model.schemaTwoInspection != nil || model.schemaTwoWorkSession != nil)
         }
 
+        private var sourceAvailable: Bool {
+            model.schemaTwoInspection != nil || model.schemaTwoWorkSession != nil
+        }
+
         var body: some View {
             DisclosureGroup("カレンダーへ勤務記録を出力（ICS）") {
                 Text("退勤済みの始業〜退勤の区間を出力します。休憩を除いた実働時間や勤務確定ではありません。")
@@ -33,7 +37,7 @@
                 DatePicker("対象日", selection: $date, in: ...Date(), displayedComponents: .date)
                 Button("出力対象を確認") { prepare() }
                     .disabled(!available)
-                if let preview {
+                if let preview, sourceAvailable {
                     Text("退勤済み \(preview.eventCount)件／\(preview.period.timeZoneID)").font(.caption)
                     Button("ICSの保存先を選択") { save(preview) }
                         .disabled(!available)
@@ -45,6 +49,11 @@
             }
             .onChange(of: unit) { _, _ in clear() }
             .onChange(of: date) { _, _ in clear() }
+            .onChange(of: sourceAvailable) { _, enabled in
+                if !enabled {
+                    preview = nil
+                }
+            }
         }
 
         private func clear() {
@@ -65,6 +74,7 @@
             } catch WorktimeCalendarExportError.emptyPeriod {
                 notice = "対象期間に退勤済み勤務がありません。"
             } catch {
+                model.invalidateUnverifiedSchemaTwoInspection()
                 notice = "勤務記録を確認できません。期間と保存状態を確認してください。"
             }
         }
@@ -102,6 +112,7 @@
                 )
                 notice = "保存しました：\(name)"
             } catch {
+                model.invalidateUnverifiedSchemaTwoInspection()
                 notice = "保存を確認できません。保存先と勤務記録を再確認し、自動再試行しないでください。"
             }
         }

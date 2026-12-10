@@ -70,6 +70,7 @@
                 }
                 backupNotice = "schema-2履歴を保存しました：\(destination.path)。平文JSONです。"
             } catch {
+                invalidateUnverifiedSchemaTwoInspection()
                 // Publication may have succeeded just before readback failed.
                 // Never unlink or blindly retry a possibly published archive.
                 backupNotice = "バックアップの完了を確認できませんでした。保存先に同名ファイルが存在する可能性があります。原本・保存先・空き容量を確認してください。"
