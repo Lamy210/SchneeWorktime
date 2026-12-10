@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -59,6 +60,41 @@ def validate_mapping(mapping, p0):
                 raise AuditError(f"{ac}: duplicate candidate")
             seen.add(pair)
     return entries
+
+
+def verify_candidate_sources(mapping, tests_root):
+    """Textual declaration check, not a Swift parser or test execution proof."""
+    suites = {}
+    for ac, candidates in mapping.items():
+        for item in candidates:
+            suite, name = item["suite"], item["test"]
+            if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", suite):
+                raise AuditError(f"{ac}: invalid Swift suite identifier")
+            if suite not in suites:
+                paths = sorted(tests_root.rglob(f"{suite}.swift"))
+                if len(paths) != 1:
+                    raise AuditError(f"{ac}: missing or ambiguous suite {suite}")
+                source = paths[0].read_text(encoding="utf-8")
+                if not re.search(r"\b(?:struct|class|enum|actor)\s+" + re.escape(suite) + r"\b", source):
+                    raise AuditError(f"{ac}: suite declaration not found: {suite}")
+                suites[suite] = set(re.findall(r"\bfunc\s+`([^`\r\n]+)`\s*\(", source))
+            if name not in suites[suite]:
+                raise AuditError(f"{ac}: candidate declaration not found: {suite}/{name}")
+
+
+def require_clean_source(sha):
+    if not SHA.fullmatch(sha):
+        raise AuditError("expected exact lowercase source SHA")
+    head = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"],
+                                   text=True, timeout=15).strip()
+    if head != sha:
+        raise AuditError("checkout HEAD does not match requested source SHA")
+    status = subprocess.check_output(
+        ["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=all", "--",
+         "docs/SchneeWorktime", "Packages/WorktimeDomain/Tests", "scripts/release",
+         ".github/workflows"], text=True, timeout=15)
+    if status.strip():
+        raise AuditError("review inputs differ from committed source; use a clean checkout")
 
 
 def api(path):
@@ -136,8 +172,10 @@ def main():
     parser.add_argument("--source-sha", required=True)
     args = parser.parse_args()
     try:
+        require_clean_source(args.source_sha)
         mapping = validate_mapping(parse_evidence(MAPPING.read_text(encoding="utf-8")),
                                    matrix_p0(MATRIX.read_text(encoding="utf-8")))
+        verify_candidate_sources(mapping, ROOT / "Packages/WorktimeDomain/Tests")
         report = collect(args.source_sha, mapping)
         print(json.dumps(report, ensure_ascii=False, indent=2))
     except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError) as exc:
